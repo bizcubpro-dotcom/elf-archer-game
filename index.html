@@ -219,7 +219,7 @@ function newGame(mode){
      demo:[],demoT:0,gameOverT:0,combo:0,comboT:0,lossWave:false,toast:null,
      from:'title',lvlBefore:levelOf(P.xp),levelUp:0,newRecord:false,kills:{},booms:0,
      heroId:P.hero,chargeMult:1+0.1*(P.heroes[P.hero].lv-1),super:0,freezeT:0,
-     boost:{rage:0,slow:0,quick:0},armor:0,
+     boost:{rage:0,slow:0,quick:0},armor:0,shopTab:0,
      ht:{sokol:3.5,celitel:40,strazh:6}};
 }
 newGame('title');
@@ -796,7 +796,9 @@ function getBtns(){
     ];
   }
   if(S.mode==='shop'){
-    const list=UPG.map((u,i)=>({id:'buy'+i,x:6,y:36+i*20,w:148,h:18,row:true}));
+    const tab=S.shopTab||0;
+    const list=UPG.map((u,i)=>({id:'buy'+i,x:6,y:56+(i%5)*20,w:148,h:18,row:true,t:i<5?0:1})).filter(b=>b.t===tab);
+    list.push({id:'tab0',x:6,y:36,w:72,h:14,label:'УЛУЧШ.'},{id:'tab1',x:82,y:36,w:72,h:14,label:'ДОП.'});
     if(S.from==='wave'){list.push({id:'heroes',x:6,y:218,w:70,h:18,label:'ГЕРОИ'});list.push({id:'back',x:84,y:218,w:70,h:18,label:'В БОЙ'});}
     else list.push({id:'back',x:20,y:218,w:120,h:18,label:'НАЗАД'});
     return list;
@@ -838,15 +840,21 @@ function drawShop(){
   ctx.fillStyle='#fff';
   txt('МАГАЗИН',W/2,8,12,'center');
   txt('ОЧКИ '+P.wallet,W/2,26,8,'center');
+  const tab=S.shopTab||0;
   UPG.forEach((u,i)=>{
-    const y=36+i*20,lvl=P.up[u.k];
+    if((i<5?0:1)!==tab)return;
+    const y=56+(i%5)*20,lvl=P.up[u.k];
     drawRow(y,18);
     txt(u.name,10,y+2,8,'left');
     txt(u.desc,10,y+10,8,'left');
     txt(lvl+'/'+u.max,150,y+2,8,'right');
     txt(lvl>=u.max?'МАКС':String(u.base*(lvl+1)),150,y+10,8,'right');
   });
-  for(const b of getBtns())if(!b.row)drawBtn(b);
+  for(const b of getBtns()){
+    if(b.row)continue;
+    if(b.id==='tab'+tab){ctx.fillStyle='#fff';ctx.fillRect(b.x,b.y,b.w,b.h);ctx.fillStyle='#000';txt(b.label,b.x+b.w/2,b.y+3,8,'center');ctx.fillStyle='#fff';}
+    else drawBtn(b);
+  }
 }
 function drawHeroes(){
   ctx.fillStyle='#fff';
@@ -979,7 +987,8 @@ function act(id){
   if(id==='heroes'){S.heroFrom=S.mode;S.mode='heroes';return;}
   if(id==='hback'){S.mode=S.heroFrom==='shop'?'shop':'title';return;}
   if(id==='helpers'){S.mode='helpers';return;}
-  if(id==='shop'){S.mode='shop';S.from='title';return;}
+  if(id==='shop'){S.mode='shop';S.from='title';S.shopTab=0;return;}
+  if(id==='tab0'||id==='tab1'){S.shopTab=+id.slice(3);return;}
   if(id==='top'){S.mode='top';return;}
   if(id==='snd'){P.snd=!P.snd;save();tone(170,0.05,'square',0.06);return;}
   if(id==='vib'){P.vib=!P.vib;save();vib(20);return;}
