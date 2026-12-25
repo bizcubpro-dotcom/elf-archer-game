@@ -71,7 +71,8 @@ const UPG=[
  {k:'shield',name:'ЩИТ',max:2,base:100,desc:'щит на волну'},
  {k:'rapid',name:'СКОРОСТР.',max:3,base:70,desc:'перезарядка'},
  {k:'magnet',name:'МАГНИТ',max:2,base:90,desc:'призы к эльфу'},
- {k:'boom',name:'ВЗРЫВ',max:2,base:180,desc:'взрыв при гибели'}
+ {k:'boom',name:'ВЗРЫВ',max:2,base:180,desc:'взрыв при гибели'},
+ {k:'armor',name:'ДОСПЕХ',max:3,base:200,desc:'броня +1 на волну'}
 ];
 const UKEYS=UPG.map(u=>u.k);
 const ACH={first:'ПЕРВАЯ КРОВЬ',streak:'МЕТКИЙ ГЛАЗ',b_troll:'ПОБЕДА НАД ТРОЛЛЕМ',b_rider:'ОТРАЖЕНИЕ ВСАДНИКА',b_balrog:'ГИБЕЛЬ ДЕМОНА',wave5:'ПЯТЬ ВОЛН',wave10:'ДЕСЯТЬ ВОЛН',wave15:'ПЯТНАДЦАТЬ ВОЛН',noloss:'БЕЗ ПОТЕРЬ',buy:'ПОКУПАТЕЛЬ',boom:'ВЗРЫВНОЙ ВЫСТРЕЛ',top1:'ЛУЧШИЙ В ТАБЛИЦЕ'};
@@ -214,7 +215,7 @@ function newGame(mode){
      demo:[],demoT:0,gameOverT:0,combo:0,comboT:0,lossWave:false,toast:null,
      from:'title',lvlBefore:levelOf(P.xp),levelUp:0,newRecord:false,kills:{},booms:0,
      heroId:P.hero,chargeMult:1+0.1*(P.heroes[P.hero].lv-1),super:0,freezeT:0,
-     boost:{rage:0,slow:0,quick:0},
+     boost:{rage:0,slow:0,quick:0},armor:0,
      ht:{sokol:3.5,celitel:40,strazh:6}};
 }
 newGame('title');
@@ -251,6 +252,7 @@ function startWave(n){
   if(n%5===0)S.queue.push(BOSSES[(n/5-1)%BOSSES.length]);
   for(let i=0;i<5+2*n;i++)S.queue.push(pickType(n));
   S.spawnT=1.0;S.mode='banner';S.banner=2.2;
+  S.armor=P.up.armor;
   S.shield=P.up.shield+(S.heroId==='lir'?(P.heroes.lir.lv>=3?2:1):0);
   S.bannerText='ВОЛНА '+n;
   S.bannerSub=(n-1)%5===0?BIOMES[biomeOf(n)].n:FLAV[(n-1)%FLAV.length];
@@ -291,6 +293,7 @@ function over(){
   sfx.over();vib([300,100,300]);
 }
 function loseLife(n){
+  if(S.armor>0){S.armor--;S.shake=0.15;sfx.hit();vib(15);S.pops.push({x:EX,y:GROUND-20,t:0.9,txt:'БРОНЯ'});return;}
   if(S.shield>0){
     S.shield--;S.shake=0.15;sfx.hit();vib(15);
     S.pops.push({x:EX,y:GROUND-20,t:0.9,txt:'ЩИТ'});
@@ -785,9 +788,9 @@ function getBtns(){
     ];
   }
   if(S.mode==='shop'){
-    const list=UPG.map((u,i)=>({id:'buy'+i,x:6,y:40+i*21,w:148,h:19,row:true}));
-    if(S.from==='wave'){list.push({id:'heroes',x:6,y:212,w:70,h:20,label:'ГЕРОИ'});list.push({id:'back',x:84,y:212,w:70,h:20,label:'В БОЙ'});}
-    else list.push({id:'back',x:20,y:212,w:120,h:20,label:'НАЗАД'});
+    const list=UPG.map((u,i)=>({id:'buy'+i,x:6,y:36+i*20,w:148,h:18,row:true}));
+    if(S.from==='wave'){list.push({id:'heroes',x:6,y:218,w:70,h:18,label:'ГЕРОИ'});list.push({id:'back',x:84,y:218,w:70,h:18,label:'В БОЙ'});}
+    else list.push({id:'back',x:20,y:218,w:120,h:18,label:'НАЗАД'});
     return list;
   }
   if(S.mode==='heroes'){
@@ -828,12 +831,12 @@ function drawShop(){
   txt('МАГАЗИН',W/2,8,12,'center');
   txt('ОЧКИ '+P.wallet,W/2,26,8,'center');
   UPG.forEach((u,i)=>{
-    const y=40+i*21,lvl=P.up[u.k];
-    drawRow(y,19);
-    txt(u.name,10,y+3,8,'left');
-    txt(u.desc,10,y+11,8,'left');
-    txt(lvl+'/'+u.max,150,y+3,8,'right');
-    txt(lvl>=u.max?'МАКС':String(u.base*(lvl+1)),150,y+11,8,'right');
+    const y=36+i*20,lvl=P.up[u.k];
+    drawRow(y,18);
+    txt(u.name,10,y+2,8,'left');
+    txt(u.desc,10,y+10,8,'left');
+    txt(lvl+'/'+u.max,150,y+2,8,'right');
+    txt(lvl>=u.max?'МАКС':String(u.base*(lvl+1)),150,y+10,8,'right');
   });
   for(const b of getBtns())if(!b.row)drawBtn(b);
 }
@@ -910,6 +913,7 @@ function draw(){
       if(S.shield>0){spr(SPR.shield,4,35);txt('x'+S.shield,14,35);}
       for(let i=0;i<S.lives;i++)spr(SPR.heart,W-6-i*6,4);
       txt('II',4,46);
+      if(S.armor>0)txt('БРОНЯ '+S.armor,30,46,8);
       const boss=S.en.find(e=>e.boss&&!e.dead);
       if(boss){
         txt(BOSS_NAME[boss.type],W/2,56,8,'center');
