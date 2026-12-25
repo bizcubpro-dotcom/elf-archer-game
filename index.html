@@ -979,8 +979,11 @@ function draw(){
 
 /* ---------- ввод ---------- */
 function toC(e){
+  /* картинка вписана в элемент с полями (object-fit: contain), пересчитываем с учётом полей */
   const r=cv.getBoundingClientRect();
-  return {x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H};
+  const k=Math.min(r.width/W,r.height/H);
+  const ox=(r.width-W*k)/2,oy=(r.height-H*k)/2;
+  return {x:(e.clientX-r.left-ox)/k,y:(e.clientY-r.top-oy)/k};
 }
 function act(id){
   if(id==='play'){startGame();return;}
