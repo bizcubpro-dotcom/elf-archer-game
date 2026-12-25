@@ -38,6 +38,8 @@ const SPR={
  shield:[".###.","#####","#####",".###.","..#.."]
 };
 
+/* метка героя над эльфом */
+const HMARK={lir:[".#.","###",".#."],orod:["###","#.#","###"],las:["#.#","###","#.#"]};
 /* ---------- локации ---------- */
 const BIOMES=[
  {n:'ЛЕС ЛОРИЭНА',ground:'grass',weather:'none'},
@@ -78,7 +80,7 @@ const UKEYS=UPG.map(u=>u.k);
 const ACH={first:'ПЕРВАЯ КРОВЬ',streak:'МЕТКИЙ ГЛАЗ',b_troll:'ПОБЕДА НАД ТРОЛЛЕМ',b_rider:'ОТРАЖЕНИЕ ВСАДНИКА',b_balrog:'ГИБЕЛЬ ДЕМОНА',wave5:'ПЯТЬ ВОЛН',wave10:'ДЕСЯТЬ ВОЛН',wave15:'ПЯТНАДЦАТЬ ВОЛН',noloss:'БЕЗ ПОТЕРЬ',buy:'ПОКУПАТЕЛЬ',boom:'ВЗРЫВНОЙ ВЫСТРЕЛ',top1:'ЛУЧШИЙ В ТАБЛИЦЕ'};
 const ACH_N=Object.keys(ACH).length;
 const RANKS=['УЧЕНИК','СЛЕДОПЫТ','СТРАЖ','ЛУЧНИК','МАСТЕР ЛУКА','ЛОРД ЛОРИЭНА'];
-const BASE={orc:10,tough:25,wolf:15,shaman:20,archer:25,troll:150,rider:200,balrog:200};
+const BASE={banner:30,orc:10,tough:25,wolf:15,shaman:20,archer:25,troll:150,rider:200,balrog:200};
 const FLAV=["Тьма идёт с гор","Орки спускаются","Тени густеют","Они идут толпой","Волки пришли с севера","Из Мглистых гор"];
 const BOSSES=['troll','rider','balrog'];
 const BOSS_NAME={troll:'ТРОЛЛЬ',rider:'ТЁМНЫЙ ВСАДНИК',balrog:'ДЕМОН ГЛУБИН'};
@@ -139,8 +141,10 @@ hapLb.appendChild(hapIn);
 hapLb.style.cssText='position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.01;overflow:hidden';
 document.body.appendChild(hapLb);
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
+let GEST=false;
 function vib(p){
   if(!P.vib)return;
+  if(IOS&&!GEST)return;
   if(navigator.vibrate){try{navigator.vibrate(p);return}catch(e){}}
   if(IOS){try{hapLb.click()}catch(e){}}
 }
@@ -240,7 +244,7 @@ function startGame(){
   startWave(1);
 }
 function pickType(n){
-  const opts=[['orc',10],['wolf',n>=2?4:0],['tough',n>=3?4:0],['shaman',n>=4?2:0],['archer',n>=5?3:0]];
+  const opts=[['orc',10],['wolf',n>=2?4:0],['tough',n>=3?4:0],['shaman',n>=4?2:0],['archer',n>=5?3:0],['banner',n>=6?2:0]];
   let tot=0;for(const o of opts)tot+=o[1];
   let r=Math.random()*tot;
   for(const [k,w] of opts){r-=w;if(r<0)return k;}
@@ -272,6 +276,7 @@ function spawnEnemy(type,x,y){
   else if(type==='wolf'){e.sp=base*1.9;sfx.howl();}
   else if(type==='shaman'){e.hp=e.max=2;e.sp=base*0.6;}
   else if(type==='archer'){e.hp=e.max=2;e.sp=40;}
+  else if(type==='banner'){e.hp=e.max=2;}
   else if(type==='troll'){e.boss=true;e.hp=e.max=8+n;e.sp=9;e.x=EX;sfx.roar();vib([120,60,120]);}
   else if(type==='rider'){e.boss=true;e.hp=e.max=10+n;e.y=38;e.sp=0;e.x=EX;sfx.roar();vib([120,60,120]);}
   else if(type==='balrog'){e.boss=true;e.hp=e.max=9+n;e.sp=11;e.x=EX;sfx.roar();vib([120,60,120]);}
@@ -392,7 +397,7 @@ function superFire(){
   vib([50,30,50]);
 }
 function waveClear(){
-  if(!S.lossWave)ach('noloss');
+  if(!S.lossWave){ach('noloss');const bonus=100*S.wave;addScore(bonus);S.toast={a:'ИДЕАЛЬНО',b:'+'+bonus,t:2};}
   S.mode='shop';S.from='wave';S.combo=0;S.comboT=0;
   sfx.wave();vib([40,30,80]);save();
 }
@@ -466,7 +471,7 @@ function helpersUpdate(dt){
 }
 
 /* ---------- движение врагов ---------- */
-const isOrc=e=>e.type==='orc'||e.type==='tough'||e.type==='shaman';
+const isOrc=e=>e.type==='orc'||e.type==='tough'||e.type==='shaman'||e.type==='banner';
 function updateEnemies(dt0){
   if(S.freezeT>0){S.freezeT-=dt0;return;}
   const dt=(P.helpers.mag?dt0*0.75:dt0)*(S.boost.slow>0?0.5:1);
@@ -514,7 +519,8 @@ function updateEnemies(dt0){
         if(e.pauseT<=0){e.state='march';e.marchT=1.5+Math.random()*2.5;}
       }else{
         e.marchT-=dt;
-        const v=e.sp*(e.y>150?1.3:1)*(0.9+0.2*Math.sin(S.t*1.7+e.ph));
+        const aura=S.en.some(b=>b.type==='banner'&&!b.dead&&b!==e&&Math.abs(b.x-e.x)<40&&Math.abs(b.y-e.y)<40)?1.25:1;
+        const v=e.sp*(e.y>150?1.3:1)*(0.9+0.2*Math.sin(S.t*1.7+e.ph))*aura;
         e.y+=v*dt;
         e.stepD+=v*dt;
         const f=Math.floor(e.stepD/5)%2;
@@ -700,6 +706,7 @@ function drawEnemy(e){
     spr(SPR.orc,e.x-5+dx,e.y-5);
     line(e.x+6,e.y-6,e.x+9,e.y);line(e.x+9,e.y,e.x+6,e.y+6);
   }
+  else if(e.type==='banner'){spr(SPR.orc,e.x-5+dx,e.y-5);line(e.x+6,e.y-9,e.x+6,e.y+1);ctx.fillRect(Math.round(e.x+7),Math.round(e.y-9),3,2);}
   else if(e.type==='tough')spr(e.frame?SPR.hornB:SPR.hornA,e.x-5+dx,e.y-5+(e.state==='pause'?1:0));
   else spr(e.frame?SPR.orcB:SPR.orc,e.x-5+dx,e.y-5+(e.state==='pause'?1:0));
   if(e.max>1&&e.hp<e.max&&!e.boss){
@@ -746,6 +753,7 @@ function drawWorld(){
   for(const s of S.eshots)line(s.x,s.y-4,s.x,s.y);
   for(const a of S.arrows)line(a.x-a.ux*6,a.y-a.uy*6,a.x,a.y);
   spr(SPR.elf,EX-4,GROUND-11);
+  spr(HMARK[S.heroId],EX-1,GROUND-16);
 
   let nx=EX,ny=R,pv=null;
   if(S.pulling&&S.cur&&S.mode!=='over'){
@@ -999,6 +1007,7 @@ function hitBtn(p){
   return null;
 }
 cv.addEventListener('pointerdown',e=>{
+  GEST=true;setTimeout(()=>{GEST=false},50);
   e.preventDefault();audio();
   const p=toC(e);
   const b=hitBtn(p);
@@ -1029,7 +1038,7 @@ function release(){
   shoot(dx,dy,pw);
   S.cool=0.25*(1-0.28*P.up.rapid)*(S.heroId==='las'?0.6:1)*(S.boost.quick>0?0:1);
 }
-cv.addEventListener('pointerup',e=>{if(e.pointerId===S.pid){release();S.pid=null;}});
+cv.addEventListener('pointerup',e=>{GEST=true;setTimeout(()=>{GEST=false},50);if(e.pointerId===S.pid){release();S.pid=null;}});
 cv.addEventListener('pointercancel',e=>{if(e.pointerId===S.pid){S.pulling=false;S.pid=null;}});
 
 /* ---------- цикл ---------- */
