@@ -797,7 +797,7 @@ function getBtns(){
   }
   if(S.mode==='shop'){
     const tab=S.shopTab||0;
-    const list=UPG.map((u,i)=>({id:'buy'+i,x:6,y:56+(i%5)*20,w:148,h:18,row:true,t:i<5?0:1})).filter(b=>b.t===tab);
+    const list=UPG.map((u,i)=>({id:'buy'+i,x:6,y:56+(i%5)*24,w:148,h:22,row:true,t:i<5?0:1})).filter(b=>b.t===tab);
     list.push({id:'tab0',x:6,y:36,w:72,h:14,label:'УЛУЧШ.'},{id:'tab1',x:82,y:36,w:72,h:14,label:'ДОП.'});
     if(S.from==='wave'){list.push({id:'heroes',x:6,y:218,w:70,h:18,label:'ГЕРОИ'});list.push({id:'back',x:84,y:218,w:70,h:18,label:'В БОЙ'});}
     else list.push({id:'back',x:20,y:218,w:120,h:18,label:'НАЗАД'});
@@ -843,12 +843,12 @@ function drawShop(){
   const tab=S.shopTab||0;
   UPG.forEach((u,i)=>{
     if((i<5?0:1)!==tab)return;
-    const y=56+(i%5)*20,lvl=P.up[u.k];
-    drawRow(y,18);
-    txt(u.name,10,y+2,8,'left');
-    txt(u.desc,10,y+10,8,'left');
-    txt(lvl+'/'+u.max,150,y+2,8,'right');
-    txt(lvl>=u.max?'МАКС':String(u.base*(lvl+1)),150,y+10,8,'right');
+    const y=56+(i%5)*24,lvl=P.up[u.k];
+    drawRow(y,22);
+    txt(u.name,10,y+3,8,'left');
+    txt(u.desc,10,y+12,8,'left');
+    txt(lvl+'/'+u.max,150,y+3,8,'right');
+    txt(lvl>=u.max?'МАКС':String(u.base*(lvl+1)),150,y+12,8,'right');
   });
   for(const b of getBtns()){
     if(b.row)continue;
