@@ -103,8 +103,18 @@ function postScore(s,w){
 })();
 
 /* ---------- вибрация ---------- */
+/* На iPhone navigator.vibrate нет: тактильный отклик даёт переключатель (switch) в Safari */
+const hapLb=document.createElement('label');
+const hapIn=document.createElement('input');
+hapIn.type='checkbox';hapIn.setAttribute('switch','');
+hapLb.appendChild(hapIn);
+hapLb.style.cssText='position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.01;overflow:hidden';
+document.body.appendChild(hapLb);
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
 function vib(p){
-  if(P.vib&&navigator.vibrate){try{navigator.vibrate(p)}catch(e){}}
+  if(!P.vib)return;
+  if(navigator.vibrate){try{navigator.vibrate(p);return}catch(e){}}
+  if(IOS){try{hapLb.click()}catch(e){}}
 }
 
 /* ---------- звук (8 бит, WebAudio) ---------- */
