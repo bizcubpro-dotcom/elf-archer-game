@@ -32,6 +32,8 @@ const SPR={
  troll:["....######....","...########...","..##########..","..##.####.##..","..##########..","..##########..",".############.","..##########..","..###..###...","..##....##...","..##....##..."],
  rider:["..#####...",".#######..","#.#.#.#...","#########.","##########","#########.",".#.#.#.#..","##.....##.","#........#"],
  balrog:["#...##...#.","##..##..##.","###########.","###.###.###","############","#.########.#","..########..","..#.#..#.#..",".#........#.","##........##"],
+ nazgul:["...#####...","..#######..",".#.#####.#.","..#######..","..#######..","...#####...","..#######..",".#########.","#.#.#.#.#.#"],
+ ent:["...#.#.#...","..#######..",".#########.","###.###.###","###########","#.#######.#","....###....","...#####...","..###.###..","..##...##..","..#.....#.."],
  coin:[".###.","#...#","#.#.#","#...#",".###."],
  tri:["#...#",".#.#.","#####",".#.#.","#...#"],
  heart:[".#.#.","#####",".###.","..#..","....."],
@@ -77,13 +79,14 @@ const UPG=[
  {k:'armor',name:'ДОСПЕХ',max:3,base:200,desc:'броня +1 на волну'}
 ];
 const UKEYS=UPG.map(u=>u.k);
-const ACH={first:'ПЕРВАЯ КРОВЬ',streak:'МЕТКИЙ ГЛАЗ',b_troll:'ПОБЕДА НАД ТРОЛЛЕМ',b_rider:'ОТРАЖЕНИЕ ВСАДНИКА',b_balrog:'ГИБЕЛЬ ДЕМОНА',wave5:'ПЯТЬ ВОЛН',wave10:'ДЕСЯТЬ ВОЛН',wave15:'ПЯТНАДЦАТЬ ВОЛН',noloss:'БЕЗ ПОТЕРЬ',buy:'ПОКУПАТЕЛЬ',boom:'ВЗРЫВНОЙ ВЫСТРЕЛ',top1:'ЛУЧШИЙ В ТАБЛИЦЕ'};
+const ACH={first:'ПЕРВАЯ КРОВЬ',streak:'МЕТКИЙ ГЛАЗ',b_troll:'ПОБЕДА НАД ТРОЛЛЕМ',b_rider:'ОТРАЖЕНИЕ ВСАДНИКА',b_balrog:'ГИБЕЛЬ ДЕМОНА',b_nazgul:'ЛЕЗВИЕ НАЗГУЛА',b_ent:'ЛЕС ВОССТАЛ',wave5:'ПЯТЬ ВОЛН',wave10:'ДЕСЯТЬ ВОЛН',wave15:'ПЯТНАДЦАТЬ ВОЛН',noloss:'БЕЗ ПОТЕРЬ',buy:'ПОКУПАТЕЛЬ',boom:'ВЗРЫВНОЙ ВЫСТРЕЛ',top1:'ЛУЧШИЙ В ТАБЛИЦЕ'};
 const ACH_N=Object.keys(ACH).length;
 const RANKS=['УЧЕНИК','СЛЕДОПЫТ','СТРАЖ','ЛУЧНИК','МАСТЕР ЛУКА','ЛОРД ЛОРИЭНА'];
-const BASE={banner:30,orc:10,tough:25,wolf:15,shaman:20,archer:25,troll:150,rider:200,balrog:200};
+const BASE={banner:30,nazgul:200,ent:220,orc:10,tough:25,wolf:15,shaman:20,archer:25,troll:150,rider:200,balrog:200};
 const FLAV=["Тьма идёт с гор","Орки спускаются","Тени густеют","Они идут толпой","Волки пришли с севера","Из Мглистых гор"];
-const BOSSES=['troll','rider','balrog'];
-const BOSS_NAME={troll:'ТРОЛЛЬ',rider:'ТЁМНЫЙ ВСАДНИК',balrog:'ДЕМОН ГЛУБИН'};
+const BOSSES=['troll','rider','balrog','nazgul','ent'];
+const FLY=['archer','rider','nazgul'];
+const BOSS_NAME={troll:'ТРОЛЛЬ',rider:'ТЁМНЫЙ ВСАДНИК',balrog:'ДЕМОН ГЛУБИН',nazgul:'НАЗГУЛ',ent:'ЭНТ'};
 /* бустеры: временные усиления, выпадают из врагов */
 const BKEYS=['rage','slow','quick'];
 const BOOSTS={
@@ -195,7 +198,9 @@ const sfx={
   chant(){tone(330,0.1,'triangle',0.15,0);tone(440,0.1,'triangle',0.1,0,0.1)},
   buy(){[523,784,1047].forEach((f,i)=>tone(f,0.1,'square',0.15,0,i*0.07))},
   ach(){[659,784,988,1319].forEach((f,i)=>tone(f,0.12,'triangle',0.2,0,i*0.09))},
-  boom(){noise(0.3,0.35);tone(120,0.3,'sawtooth',0.2,40)}
+  boom(){noise(0.3,0.35);tone(120,0.3,'sawtooth',0.2,40)},
+  grunt(){const f=140+Math.random()*80;tone(f,0.18,'sawtooth',0.1,f*0.6)},
+  groan(){tone(110,0.4,'sawtooth',0.14,55);noise(0.1,0.08)}
 };
 const BASS=[98,98,116.5,98,87.3,98,130.8,116.5];
 const LEAD=[293.7,349.2,440,349.2,293.7,261.6,220,261.6];
@@ -224,6 +229,7 @@ function newGame(mode){
 }
 newGame('title');
 
+let MP={on:false,cur:0,s:[],w:[]};
 function addScore(n){S.score+=n;P.wallet+=n;}
 function txt(s,x,y,size=8,align='left'){
   ctx.font=size+'px "Press Start 2P", monospace';
@@ -280,6 +286,9 @@ function spawnEnemy(type,x,y){
   else if(type==='troll'){e.boss=true;e.hp=e.max=8+n;e.sp=9;e.x=EX;sfx.roar();vib([120,60,120]);}
   else if(type==='rider'){e.boss=true;e.hp=e.max=10+n;e.y=38;e.sp=0;e.x=EX;sfx.roar();vib([120,60,120]);}
   else if(type==='balrog'){e.boss=true;e.hp=e.max=9+n;e.sp=11;e.x=EX;sfx.roar();vib([120,60,120]);}
+  else if(type==='nazgul'){e.boss=true;e.hp=e.max=12+n;e.y=40;e.sp=0;e.x=EX;sfx.roar();vib([120,60,120]);}
+  else if(type==='ent'){e.boss=true;e.hp=e.max=20+n;e.sp=6;e.x=EX;e.summT=4;sfx.roar();vib([120,60,120]);}
+  if(type==='orc'||type==='tough'||type==='shaman')sfx.grunt();
   S.en.push(e);
 }
 function over(){
@@ -327,7 +336,7 @@ function killEnemy(e){
   addScore(pts);
   S.pops.push({x:e.x,y:e.y-6,t:0.8,txt:'+'+pts});
   burst(e.x,e.y,e.boss?16:8);
-  sfx.die();vib(25);
+  if(isOrc(e))sfx.groan();else sfx.die();vib(25);
   ach('first');
   if(S.combo>=6)ach('streak');
   if(e.boss){
@@ -511,6 +520,16 @@ function updateEnemies(dt0){
       else if(e.dashT<=0){e.dashing=1.0;e.dashT=6;sfx.roar();}
       e.y+=v*dt;e.x+=Math.sin(S.t*3+e.ph)*18*dt;
     }
+    else if(e.type==='nazgul'){
+      e.y=40;e.x=EX+Math.sin(S.t*2.2+e.ph)*70;
+      e.shotT-=dt;
+      if(e.shotT<=0){e.shotT=1.4;S.eshots.push({x:e.x,y:e.y+6,vx:0,vy:80,dead:false});sfx.twang();}
+    }
+    else if(e.type==='ent'){
+      e.y+=e.sp*dt;e.x=EX+Math.sin(S.t*0.8+e.ph)*10;
+      e.summT-=dt;
+      if(e.summT<=0){e.summT=4;spawnEnemy('wolf',e.x-14,e.y);spawnEnemy('wolf',e.x+14,e.y);sfx.roar();}
+    }
     else if(isOrc(e)){
       /* маршируют: идут, иногда останавливаются, потом снова шагают */
       if(e.state==='pause'){
@@ -542,8 +561,8 @@ function updateEnemies(dt0){
       }
     }
     e.x=Math.max(6,Math.min(W-6,e.x));
-    if(!e.growled&&e.type!=='archer'&&e.type!=='rider'&&e.y>150){e.growled=true;sfx.growl();}
-    if(e.type!=='archer'&&e.type!=='rider'&&e.y>=FLOOR_Y){
+    if(!e.growled&&!FLY.includes(e.type)&&e.y>150){e.growled=true;sfx.growl();}
+    if(!FLY.includes(e.type)&&e.y>=FLOOR_Y){
       enemyReached(e);
       if(S.mode!=='play'&&S.mode!=='banner')return;
     }
@@ -706,6 +725,8 @@ function drawEnemy(e){
     spr(SPR.orc,e.x-5+dx,e.y-5);
     line(e.x+6,e.y-6,e.x+9,e.y);line(e.x+9,e.y,e.x+6,e.y+6);
   }
+  else if(e.type==='nazgul')spr(SPR.nazgul,e.x-5+dx,e.y-5);
+  else if(e.type==='ent')spr(SPR.ent,e.x-5+dx,e.y-6);
   else if(e.type==='banner'){spr(SPR.orc,e.x-5+dx,e.y-5);line(e.x+6,e.y-9,e.x+6,e.y+1);ctx.fillRect(Math.round(e.x+7),Math.round(e.y-9),3,2);}
   else if(e.type==='tough')spr(e.frame?SPR.hornB:SPR.hornA,e.x-5+dx,e.y-5+(e.state==='pause'?1:0));
   else spr(e.frame?SPR.orcB:SPR.orc,e.x-5+dx,e.y-5+(e.state==='pause'?1:0));
@@ -779,18 +800,19 @@ function heroBtnLabel(id){
 }
 function getBtns(){
   if(S.mode==='title')return [
-    {id:'play',x:20,y:76,w:120,h:20,label:'В БОЙ'},
-    {id:'heroes',x:20,y:100,w:120,h:20,label:'ГЕРОИ'},
-    {id:'helpers',x:20,y:124,w:120,h:20,label:'ПОМОЩНИКИ'},
-    {id:'shop',x:20,y:148,w:120,h:20,label:'МАГАЗИН'},
-    {id:'top',x:20,y:172,w:120,h:18,label:'РЕКОРДЫ'},
-    {id:'snd',x:10,y:196,w:68,h:16,label:'ЗВУК '+(P.snd?'ВКЛ':'ВЫК')},
-    {id:'vib',x:82,y:196,w:68,h:16,label:'ВИБ '+(P.vib?'ВКЛ':'ВЫК')}
+    {id:'play',x:20,y:72,w:120,h:18,label:'В БОЙ'},
+    {id:'mp',x:20,y:94,w:120,h:18,label:'ДВА ИГРОКА'},
+    {id:'heroes',x:20,y:116,w:120,h:18,label:'ГЕРОИ'},
+    {id:'helpers',x:20,y:138,w:120,h:18,label:'ПОМОЩНИКИ'},
+    {id:'shop',x:20,y:160,w:120,h:18,label:'МАГАЗИН'},
+    {id:'top',x:20,y:182,w:120,h:18,label:'РЕКОРДЫ'},
+    {id:'snd',x:10,y:204,w:68,h:16,label:'ЗВУК '+(P.snd?'ВКЛ':'ВЫК')},
+    {id:'vib',x:82,y:204,w:68,h:16,label:'ВИБ '+(P.vib?'ВКЛ':'ВЫК')}
   ];
   if(S.mode==='over'){
     if(S.gameOverT<0.5)return [];
     return [
-      {id:'again',x:20,y:128,w:120,h:22,label:'ЕЩЁ РАЗ'},
+      {id:'again',x:20,y:128,w:120,h:22,label:(MP.on?(MP.cur===0?'ДАЛЬШЕ':'ИТОГ'):'ЕЩЁ РАЗ')},
       {id:'shop',x:20,y:156,w:120,h:22,label:'МАГАЗИН'},
       {id:'title',x:20,y:184,w:120,h:22,label:'В НАЧАЛО'}
     ];
@@ -819,6 +841,7 @@ function getBtns(){
     list.push({id:'title',x:20,y:212,w:120,h:20,label:'НАЗАД'});
     return list;
   }
+  if(S.mode==='mpres')return [{id:'mp',x:20,y:128,w:120,h:22,label:'ЕЩЁ РАЗ'},{id:'title',x:20,y:156,w:120,h:22,label:'В НАЧАЛО'}];
   if(S.mode==='top')return [{id:'title',x:20,y:206,w:120,h:22,label:'НАЗАД'}];
   if(S.mode==='pause')return [
     {id:'resume',x:20,y:110,w:120,h:22,label:'ПРОДОЛЖИТЬ'},
@@ -882,6 +905,14 @@ function drawHelpers(){
   });
   for(const b of getBtns())drawBtn(b);
 }
+function drawMpRes(){
+  const a=MP.s[0]||0,b=MP.s[1]||0;
+  txt('ДВА ИГРОКА',W/2,10,12,'center');
+  txt('ИГРОК 1: '+a,W/2,50,8,'center');
+  txt('ИГРОК 2: '+b,W/2,66,8,'center');
+  txt(a===b?'НИЧЬЯ':(a>b?'ПОБЕДИЛ ИГРОК 1':'ПОБЕДИЛ ИГРОК 2'),W/2,92,8,'center');
+  for(const bt of getBtns())drawBtn(bt);
+}
 function drawToast(){
   ctx.fillStyle='#000';ctx.fillRect(10,92,140,30);
   ctx.fillStyle='#fff';
@@ -902,6 +933,7 @@ function draw(){
   else if(S.mode==='helpers'){
     drawHelpers();
   }
+  else if(S.mode==='mpres'){drawMpRes();}
   else if(S.mode==='top'){
     txt('РЕКОРДЫ',W/2,12,12,'center');
     const list=SHARED||P.top;
@@ -917,7 +949,7 @@ function draw(){
       txt('СТРЕЛЫ',W/2,4,16,'center');
       txt('ЛОРИЭНА',W/2,24,16,'center');
       txt('УР.'+levelOf(P.xp)+' '+rankOf(levelOf(P.xp)),W/2,44,8,'center');
-      txt('РЕКОРД '+P.best+'  ОЧКИ '+P.wallet,W/2,54,8,'center');
+      txt('РЕКОРД '+P.best+' ОЧКИ '+P.wallet,W/2,54,8,'center');
       txt('ГЕРОЙ '+HEROES[P.hero].name,W/2,64,8,'center');
       for(const b of getBtns())drawBtn(b);
     }
@@ -928,7 +960,7 @@ function draw(){
       if(S.triple>0){spr(SPR.tri,4,25);txt('x'+S.triple,14,25);}
       if(S.shield>0){spr(SPR.shield,4,35);txt('x'+S.shield,14,35);}
       for(let i=0;i<S.lives;i++)spr(SPR.heart,W-6-i*6,4);
-      txt('II',4,46);
+      ctx.fillRect(4,46,2,7);ctx.fillRect(8,46,2,7);
       if(S.armor>0)txt('БРОНЯ '+S.armor,30,46,8);
       const boss=S.en.find(e=>e.boss&&!e.dead);
       if(boss){
@@ -962,7 +994,7 @@ function draw(){
       for(const b of getBtns())drawBtn(b);
     }
     if(S.mode==='over'){
-      txt('КОНЕЦ ЛЕСА',W/2,10,12,'center');
+      txt(MP.on?'ИГРОК '+(MP.cur+1):'КОНЕЦ ЛЕСА',W/2,10,12,'center');
       txt('СЧЁТ '+S.score,W/2,40,8,'center');
       if(S.newRecord)txt('НОВЫЙ РЕКОРД!',W/2,54,8,'center');
       else txt('РЕКОРД '+P.best,W/2,54,8,'center');
@@ -986,17 +1018,25 @@ function toC(e){
   return {x:(e.clientX-r.left-ox)/k,y:(e.clientY-r.top-oy)/k};
 }
 function act(id){
-  if(id==='play'){startGame();return;}
+  if(id==='play'){MP.on=false;startGame();return;}
+  if(id==='mp'){MP={on:true,cur:0,s:[],w:[]};startGame();return;}
   if(id==='heroes'){S.heroFrom=S.mode;S.mode='heroes';return;}
   if(id==='hback'){S.mode=S.heroFrom==='shop'?'shop':'title';return;}
   if(id==='helpers'){S.mode='helpers';return;}
-  if(id==='shop'){S.mode='shop';S.from='title';S.shopTab=0;return;}
+  if(id==='shop'){MP.on=false;S.mode='shop';S.from='title';S.shopTab=0;return;}
   if(id==='tab0'||id==='tab1'){S.shopTab=+id.slice(3);return;}
   if(id==='top'){S.mode='top';return;}
   if(id==='snd'){P.snd=!P.snd;save();tone(170,0.05,'square',0.06);return;}
   if(id==='vib'){P.vib=!P.vib;save();vib(20);return;}
-  if(id==='again'){startGame();return;}
-  if(id==='title'||id==='quit'){S.mode='title';return;}
+  if(id==='again'){
+    if(MP.on){
+      MP.s.push(S.score);MP.w.push(S.wave);
+      if(MP.cur===0){MP.cur=1;startGame();}else{S.mode='mpres';}
+      return;
+    }
+    startGame();return;
+  }
+  if(id==='title'||id==='quit'){MP.on=false;S.mode='title';return;}
   if(id==='back'){
     if(S.from==='wave')startWave(S.wave+1);
     else S.mode='title';
@@ -1058,7 +1098,7 @@ let last=performance.now();
 function frame(now){
   const dt=Math.min(0.05,(now-last)/1000);
   last=now;
-  if(['pause','top','shop','heroes','helpers'].includes(S.mode))S.t+=dt;
+  if(['pause','top','shop','heroes','helpers','mpres'].includes(S.mode))S.t+=dt;
   else update(dt);
   draw();
   requestAnimationFrame(frame);
