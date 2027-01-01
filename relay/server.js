@@ -118,6 +118,16 @@ const server = http.createServer((req, res) => {
     });
   }
 
+  if (req.method === 'GET' && path === '/rooms') {
+    const list = [];
+    for (const [code, room] of rooms) {
+      if (!room.tokens.guest) {
+        list.push({ code, name: room.names.host, hero: room.heroes.host, minutes: Math.round((Date.now() - room.created) / 60000) });
+      }
+    }
+    return send(res, 200, { rooms: list.slice(-20).reverse() });
+  }
+
   if (req.method === 'GET' && path === '/state') {
     const r = roomOf(url.searchParams.get('token'));
     if (!r) return send(res, 404, { error: 'Комната не найдена' });

@@ -1022,6 +1022,7 @@ function getBtns(){
   }
   if(S.mode==='levelup')return S.choices.map((k,i)=>({id:'lu'+i,x:10,y:62+i*52,w:140,h:44,label:''})).concat([{id:'rr',x:20,y:212,w:120,h:18,label:'ПЕРЕБРОСИТЬ ('+S.rerolls+')'}]);
   if(S.mode==='mppick')return [...S.pick.opts.map((id,i)=>({id:'pk'+i,x:20,y:60+i*26,w:120,h:22,label:HEROES[id].name})),{id:'pkback',x:20,y:60+S.pick.opts.length*26+8,w:120,h:22,label:'ОТМЕНА'}];
+  if(S.mode==='mprooms')return [...((S.rooms||[]).slice(0,5).map((r,i)=>({id:'rj'+i,x:10,y:58+i*28,w:140,h:22,label:r.code+' '+r.name.slice(0,8)}))),{id:'rrf',x:10,y:212,w:64,h:18,label:'ОБНОВ.'},{id:'mpmenu',x:80,y:212,w:70,h:18,label:'НАЗАД'}];
   if(S.mode==='mpmenu')return [{id:'mpl',x:20,y:60,w:120,h:22,label:'ОДИН ТЕЛЕФОН'},{id:'mpc',x:20,y:90,w:120,h:22,label:'СОЗДАТЬ'},{id:'mpj',x:20,y:120,w:120,h:22,label:'ВОЙТИ'},{id:'title',x:20,y:156,w:120,h:22,label:'НАЗАД'}];
   if(S.mode==='mpwait')return [{id:'title',x:20,y:156,w:120,h:22,label:'В НАЧАЛО'}];
   if(S.mode==='mpres')return [{id:'mp',x:20,y:128,w:120,h:22,label:'ЕЩЁ РАЗ'},{id:'title',x:20,y:156,w:120,h:22,label:'В НАЧАЛО'}];
@@ -1119,6 +1120,7 @@ function draw(){
   }
   else if(S.mode==='levelup'){drawLevelUp();}
   else if(S.mode==='bestiary'){drawBestiary();}
+  else if(S.mode==='mprooms'){drawRooms();}
   else if(S.mode==='mpmenu'){drawMpMenu();}
   else if(S.mode==='mppick'){drawPick();}
   else if(S.mode==='mpwait'){drawMpWait();}
@@ -1243,9 +1245,7 @@ async function mpCreate(){
     startGame();
   }catch(e){alert(e.message);}
 }
-async function mpJoin(){
-  const c=(prompt('Код комнаты от первого игрока')||'').trim().toUpperCase();
-  if(!c)return;
+async function mpJoinRoom(c){
   const a=askName();
   const h=await pickHero(a,null);
   if(!h)return;
@@ -1254,6 +1254,17 @@ async function mpJoin(){
     MP={on:true,net:true,cur:0,s:[],w:[],n:['',a],h:[j.hostHero,h],token:j.token,role:'guest',code:c,posted:false};
     startGame();
   }catch(e){alert(e.message);}
+}
+async function loadRooms(){
+  try{const j=await api('/rooms');S.rooms=j.rooms;}catch(e){S.rooms=[];}
+}
+setInterval(()=>{if(S.mode==='mprooms')loadRooms();},3000);
+function drawRooms(){
+  txt('КОМНАТЫ',W/2,10,12,'center');
+  txt('НАЖМИТЕ, ЧТОБЫ ВОЙТИ',W/2,36,8,'center');
+  if(S.rooms===null)txt('ЗАГРУЗКА...',W/2,90,8,'center');
+  else if(S.rooms.length===0)txt('НЕТ КОМНАТ.',W/2,90,8,'center');
+  for(const b of getBtns())drawBtn(b);
 }
 function drawMpMenu(){
   txt('ДВА ИГРОКА',W/2,14,12,'center');
@@ -1299,7 +1310,9 @@ function act(id){
   if(/^pk\d+$/.test(id)){const c=S.pick;S.pick=null;S.mode='mpmenu';c.cb(c.opts[+id.slice(2)]);return;}
   if(id==='pkback'){const c=S.pick;S.pick=null;S.mode='mpmenu';c.cb(null);return;}
   if(id==='mpc'){mpCreate();return;}
-  if(id==='mpj'){mpJoin();return;}
+  if(id==='mpj'){S.mode='mprooms';S.rooms=null;loadRooms();return;}
+  if(id==='rrf'){S.rooms=null;loadRooms();return;}
+  if(/^rj\d$/.test(id)){const r=(S.rooms||[])[+id.slice(2)];if(r)mpJoinRoom(r.code);return;}
   if(id==='heroes'){S.heroFrom=S.mode;S.mode='heroes';return;}
   if(id==='hback'){S.mode=S.heroFrom==='shop'?'shop':'title';return;}
   if(id==='helpers'){S.mode='helpers';return;}
@@ -1385,7 +1398,7 @@ let last=performance.now();
 function frame(now){
   const dt=Math.min(0.05,(now-last)/1000);
   last=now;
-  if(['pause','top','shop','heroes','helpers','mpres','mpwait','mpmenu','mppick','levelup','bestiary'].includes(S.mode))S.t+=dt;
+  if(['pause','top','shop','heroes','helpers','mpres','mpwait','mpmenu','mppick','levelup','bestiary','mprooms'].includes(S.mode))S.t+=dt;
   else if(S.hitstop>0)S.hitstop-=dt;
   else update(dt);
   draw();
