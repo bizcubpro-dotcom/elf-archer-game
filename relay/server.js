@@ -43,12 +43,12 @@ function send(res, status, obj) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(obj));
 }
-function readBody(req, res, cb) {
+function readBody(req, res, cb, max = MAX_BODY) {
   let data = '';
   let tooBig = false;
   req.on('data', (c) => {
     data += c;
-    if (data.length > MAX_BODY) { tooBig = true; req.destroy(); }
+    if (data.length > max) { tooBig = true; req.destroy(); }
   });
   req.on('end', () => {
     if (tooBig) return;
@@ -81,6 +81,9 @@ const server = http.createServer((req, res) => {
       rooms.set(code, {
         created: Date.now(),
         heroes: { host: hero, guest: null },
+        snap: null,
+        inbox: [],
+        pull: null,
         names: { host: name, guest: '' },
         tokens: { host: token, guest: null },
         results: { host: null, guest: null },
@@ -116,6 +119,45 @@ const server = http.createServer((req, res) => {
       }
       send(res, 200, { ok: true });
     });
+  }
+
+  /* совместная игра: хост шлёт состояние поля, гость шлёт выстрелы и натяжение */
+  if (req.method === 'POST' && path === '/sync') {
+    return readBody(req, res, (b) => {
+      const r = roomOf(b.token);
+      if (!r || r.role !== 'host') return send(res, 404, { error: 'Комната не найдена' });
+      r.room.snap = b.snap && typeof b.snap === 'object' ? b.snap : null;
+      const inputs = r.room.inbox.splice(0);
+      send(res, 200, { inputs, pull: r.room.pull });
+    }, 32768);
+  }
+
+  if (req.method === 'POST' && path === '/input') {
+    return readBody(req, res, (b) => {
+      const r = roomOf(b.token);
+      if (!r || r.role !== 'guest') return send(res, 404, { error: 'Комната не найдена' });
+      if (b.type === 'pull') {
+        const clamp = (v) => Math.max(-14, Math.min(14, Number(v) || 0));
+        r.room.pull = { vx: clamp(b.vx), vy: clamp(b.vy) };
+        return send(res, 200, { ok: true });
+      }
+      if (['shot', 'pick', 'rr'].includes(b.type) && r.room.inbox.length < 50) {
+        r.room.inbox.push({
+          type: b.type,
+          ux: Math.max(-1, Math.min(1, Number(b.ux) || 0)),
+          uy: Math.max(-1, Math.min(1, Number(b.uy) || 0)),
+          pw: Math.max(0, Math.min(1, Number(b.pw) || 0)),
+          i: Math.max(0, Math.min(2, Math.floor(Number(b.i) || 0))),
+        });
+      }
+      send(res, 200, { ok: true });
+    });
+  }
+
+  if (req.method === 'GET' && path === '/view') {
+    const r = roomOf(url.searchParams.get('token'));
+    if (!r || r.role !== 'guest') return send(res, 404, { error: 'Комната не найдена' });
+    return send(res, 200, { snap: r.room.snap });
   }
 
   if (req.method === 'GET' && path === '/rooms') {

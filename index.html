@@ -16,6 +16,7 @@ canvas{display:block;position:fixed;inset:0;width:100vw;height:100vh;height:100d
 <script>
 (()=>{
 const W=160,H=240,EX=80,GROUND=H-8,R=H-16,MAXP=13,FLOOR_Y=214;
+const EXG=130;
 const FONT='8px "Press Start 2P", monospace';
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
 ctx.imageSmoothingEnabled=false;
@@ -295,6 +296,7 @@ function ach(k){
 function startGame(){
   if(S.mode==='play'||S.mode==='banner')return;
   newGame('play');
+  S.coop=!!MP.coop;
   if(MP.on){const hi=MP.net?(MP.role==='host'?0:1):MP.cur;if(MP.h&&MP.h[hi]){S.heroId=MP.h[hi];S.chargeMult=1+0.1*(P.heroes[S.heroId].lv-1);}}
   S.lives=3+P.up.vit;S.maxLives=5+P.up.vit;
   startWave(1);
@@ -438,8 +440,8 @@ function collect(d){
   else if(d.type==='boost'){S.boost[d.kind]=8;S.pops.push({x:d.x,y:d.y,t:0.9,txt:BOOSTS[d.kind].n});sfx.ach();}
   else{S.lives=Math.min(S.maxLives,S.lives+1);S.pops.push({x:d.x,y:d.y,t:0.9,txt:'+ЖИЗНЬ'});}
 }
-function addArrow(ux,uy,sp,dmg,left){
-  S.arrows.push({x:EX,y:R,ux,uy,vx:ux*sp,vy:uy*sp,left,dmg,hitIds:[],dead:false});
+function addArrow(ux,uy,sp,dmg,left,ox=EX){
+  S.arrows.push({x:ox,y:R,ux,uy,vx:ux*sp,vy:uy*sp,left,dmg,hitIds:[],dead:false});
 }
 function heroDmg(){
   if(S.heroId!=='orod')return 0;
@@ -743,7 +745,7 @@ function updateEshots(dt){
   for(const s of S.eshots){
     if(s.dead)continue;
     s.x+=(s.vx||0)*dt;s.y+=s.vy*dt;
-    if(s.y>=GROUND-12&&Math.abs(s.x-EX)<=12){s.dead=true;loseLife(1);if(S.mode==='over')return;}
+    if(s.y>=GROUND-12&&(Math.abs(s.x-EX)<=12||(S.coop&&Math.abs(s.x-EXG)<=12))){s.dead=true;loseLife(1);if(S.mode==='over')return;}
     else if(s.y>H||s.x<-4||s.x>W+4)s.dead=true;
   }
   S.eshots=S.eshots.filter(s=>!s.dead);
@@ -791,7 +793,7 @@ function updateDrops(dt){
       d.y+=(H-22-d.y)*dt*0.8*mg;
     }
     if(d.y>H+6){d.dead=true;continue;}
-    if(d.y>H-26&&Math.abs(d.x-EX)<=11){d.dead=true;collect(d);}
+    if(d.y>H-26&&(Math.abs(d.x-EX)<=11||(S.coop&&Math.abs(d.x-EXG)<=11))){d.dead=true;collect(d);}
   }
   S.drops=S.drops.filter(d=>!d.dead);
 }
@@ -867,6 +869,15 @@ function line(x0,y0,x1,y1){
 function spr(s,x,y){
   for(let r=0;r<s.length;r++)for(let c=0;c<s[r].length;c++)
     if(s[r][c]==='#')ctx.fillRect(Math.round(x)+c,Math.round(y)+r,1,1);
+}
+function drawBowSeg(x0,x1,nx,ny){
+  let px0=x0,py0=R;
+  for(let i=1;i<=40;i++){
+    const t=i/40;
+    const x=x0+(x1-x0)*t,y=R-48*t*(1-t);
+    line(px0,py0,x,y);px0=x;py0=y;
+  }
+  line(x0,R,nx,ny);line(nx,ny,x1,R);
 }
 function drawBow(nx,ny){
   let px0=0,py0=R;
@@ -952,14 +963,21 @@ function drawWorld(){
   for(const a of S.arrows)line(a.x-a.ux*6,a.y-a.uy*6,a.x,a.y);
   spr(HSPR[S.heroId]||SPR.elf,EX-4,GROUND-11);
   spr(HMARK[S.heroId],EX-1,GROUND-16);
+  if(S.coop){spr(HSPR[S.heroG]||SPR.elf,EXG-4,GROUND-11);spr(HMARK[S.heroG]||HMARK.lir,EXG-1,GROUND-16);}
 
-  let nx=EX,ny=R,pv=null;
+  const anc=(S.coop&&MP.role==='guest')?EXG:EX;
+  let nx=anc,ny=R,pv=null;
   if(S.pulling&&S.cur&&S.mode!=='over'){
     pv=pullVec();
-    nx=EX+pv.vx;ny=R+pv.vy;
+    nx=anc+pv.vx;ny=R+pv.vy;
   }
   ctx.fillStyle='#fff';
-  drawBow(nx,ny);
+  if(S.coop){
+    const hp=MP.role==='host'?pv:S.hpull;
+    const gp=MP.role==='host'?S.gpull:pv;
+    drawBowSeg(0,104,EX+(hp?hp.vx:0),R+(hp?hp.vy:0));
+    drawBowSeg(104,W,EXG+(gp?gp.vx:0),R+(gp?gp.vy:0));
+  }else drawBow(nx,ny);
   if(pv&&pv.L>2){
     const L=Math.max(pv.L,0.01);
     const dx=-pv.vx/L,dy=-pv.vy/L;
@@ -1023,6 +1041,7 @@ function getBtns(){
   if(S.mode==='levelup')return S.choices.map((k,i)=>({id:'lu'+i,x:10,y:62+i*52,w:140,h:44,label:''})).concat([{id:'rr',x:20,y:212,w:120,h:18,label:'ПЕРЕБРОСИТЬ ('+S.rerolls+')'}]);
   if(S.mode==='mppick')return [...S.pick.opts.map((id,i)=>({id:'pk'+i,x:20,y:60+i*26,w:120,h:22,label:HEROES[id].name})),{id:'pkback',x:20,y:60+S.pick.opts.length*26+8,w:120,h:22,label:'ОТМЕНА'}];
   if(S.mode==='mprooms')return [...((S.rooms||[]).slice(0,5).map((r,i)=>({id:'rj'+i,x:10,y:58+i*28,w:140,h:22,label:r.code+' '+r.name.slice(0,8)}))),{id:'rrf',x:10,y:212,w:64,h:18,label:'ОБНОВ.'},{id:'mpmenu',x:80,y:212,w:70,h:18,label:'НАЗАД'}];
+  if(S.mode==='mplobby'){const bs=[];if(MP.role==='host'&&MP.st&&MP.st.joined)bs.push({id:'mpstart',x:20,y:120,w:120,h:22,label:'СТАРТ'});bs.push({id:'title',x:20,y:156,w:120,h:22,label:'В НАЧАЛО'});return bs;}
   if(S.mode==='mpmenu')return [{id:'mpl',x:20,y:60,w:120,h:22,label:'ОДИН ТЕЛЕФОН'},{id:'mpc',x:20,y:90,w:120,h:22,label:'СОЗДАТЬ'},{id:'mpj',x:20,y:120,w:120,h:22,label:'ВОЙТИ'},{id:'title',x:20,y:156,w:120,h:22,label:'НАЗАД'}];
   if(S.mode==='mpwait')return [{id:'title',x:20,y:156,w:120,h:22,label:'В НАЧАЛО'}];
   if(S.mode==='mpres')return [{id:'mp',x:20,y:128,w:120,h:22,label:'ЕЩЁ РАЗ'},{id:'title',x:20,y:156,w:120,h:22,label:'В НАЧАЛО'}];
@@ -1120,6 +1139,7 @@ function draw(){
   }
   else if(S.mode==='levelup'){drawLevelUp();}
   else if(S.mode==='bestiary'){drawBestiary();}
+  else if(S.mode==='mplobby'){drawLobby();}
   else if(S.mode==='mprooms'){drawRooms();}
   else if(S.mode==='mpmenu'){drawMpMenu();}
   else if(S.mode==='mppick'){drawPick();}
@@ -1242,7 +1262,7 @@ async function mpCreate(){
     const j=await api('/create',{name:a,hero:h});
     MP={on:true,net:true,cur:0,s:[],w:[],n:[a,''],h:[h,null],token:j.token,role:'host',code:j.code,posted:false};
     alert('Код комнаты: '+j.code+'\nПередайте его второму игроку.');
-    startGame();
+    MP.coop=true;S.mode='mplobby';
   }catch(e){alert(e.message);}
 }
 async function mpJoinRoom(c){
@@ -1251,8 +1271,8 @@ async function mpJoinRoom(c){
   if(!h)return;
   try{
     const j=await api('/join',{code:c,name:a,hero:h});
-    MP={on:true,net:true,cur:0,s:[],w:[],n:['',a],h:[j.hostHero,h],token:j.token,role:'guest',code:c,posted:false};
-    startGame();
+    MP={on:true,net:true,cur:0,s:[],w:[],n:['',a],h:[j.hostHero,h],token:j.token,role:'guest',code:c,posted:false,coop:true};
+    newGame('play');S.mode='mplobby';
   }catch(e){alert(e.message);}
 }
 async function loadRooms(){
@@ -1293,6 +1313,81 @@ setInterval(async()=>{
   }catch(e){}
 },1500);
 
+/* ---------- совместная игра: хост ведёт симуляцию, гость получает состояние ---------- */
+function postInput(obj){
+  if(!MP.token)return;
+  api('/input',Object.assign({token:MP.token},obj)).catch(()=>{});
+}
+function buildSnap(){
+  const hpull=(S.pulling&&S.cur&&S.p0)?(()=>{const pv=pullVec();return {vx:pv.vx,vy:pv.vy};})():null;
+  return {t:S.t,mode:S.mode,score:S.score,lives:S.lives,maxLives:S.maxLives,wave:S.wave,lvl:S.lvl,xp:S.xp,xpNeed:S.xpNeed,
+    shield:S.shield,armor:S.armor,super:S.super,triple:S.triple,combo:S.combo,comboT:S.comboT,banner:S.banner,
+    bannerText:S.bannerText,bannerSub:S.bannerSub,boost:S.boost,flash:S.flash,shake:S.shake,
+    heroH:S.heroId,heroG:(MP.h&&MP.h[1])||'lir',
+    en:S.en.map(e=>({type:e.type,x:e.x,y:e.y,hp:e.hp,max:e.max,boss:e.boss,hit:e.hit,state:e.state,frame:e.frame,solid:e.solid})),
+    arrows:S.arrows.map(a=>({x:a.x,y:a.y,ux:a.ux,uy:a.uy})),
+    eshots:S.eshots.map(q=>({x:q.x,y:q.y})),
+    drops:S.drops.map(d=>({type:d.type,x:d.x,y:d.y,kind:d.kind})),
+    pops:S.pops.map(p=>({x:p.x,y:p.y,t:p.t,txt:p.txt})),
+    fws:S.fws.map(f=>({x:f.x,y:f.y,t:f.t})),
+    choices:S.choices,rerolls:S.rerolls,toast:S.toast,won:S.won,hpull};
+}
+function applySnap(sn){
+  Object.assign(S,{mode:sn.mode,score:sn.score,lives:sn.lives,maxLives:sn.maxLives,wave:sn.wave,lvl:sn.lvl,xp:sn.xp,xpNeed:sn.xpNeed,
+    shield:sn.shield,armor:sn.armor,super:sn.super,triple:sn.triple,combo:sn.combo,comboT:sn.comboT,banner:sn.banner,
+    bannerText:sn.bannerText,bannerSub:sn.bannerSub,boost:sn.boost,flash:sn.flash,shake:sn.shake,
+    heroId:sn.heroH,heroG:sn.heroG,en:sn.en,arrows:sn.arrows,eshots:sn.eshots,drops:sn.drops,pops:sn.pops,fws:sn.fws,
+    choices:sn.choices||[],rerolls:sn.rerolls,toast:sn.toast,won:sn.won,hpull:sn.hpull,t:sn.t,coop:true});
+  S.en.forEach(e=>{e.dead=false;});
+  MP.live=true;
+}
+function guestShot(ux,uy,pw){
+  const sp=(150+130*pw)*(1+0.25*P.up.speed);
+  addArrow(ux,uy,sp,1+P.up.power,1+P.up.pierce,EXG);
+  sfx.shot();
+}
+function handleInput(m){
+  if(m.type==='shot')guestShot(m.ux,m.uy,m.pw);
+  else if(m.type==='pick'){if(S.mode==='levelup'&&S.choices[m.i]){applyPerk(S.choices[m.i]);S.mode='play';}}
+  else if(m.type==='rr'){if(S.mode==='levelup'&&S.rerolls>0){S.rerolls--;S.choices=pickPerks();}}
+}
+let syncBusy=false;
+async function syncHost(){
+  if(syncBusy||!MP.token)return;
+  syncBusy=true;
+  try{
+    const r=await api('/sync',{token:MP.token,snap:buildSnap()});
+    (r.inputs||[]).forEach(handleInput);
+    S.gpull=r.pull||null;
+  }catch(e){}
+  syncBusy=false;
+}
+setInterval(()=>{
+  if(!MP.coop||MP.role!=='guest'||!S.pulling||!S.cur||!S.p0)return;
+  const pv=pullVec();postInput({type:'pull',vx:pv.vx,vy:pv.vy});
+},120);
+function drawLobby(){
+  txt('ОБЩЕЕ ПОЛЕ',W/2,10,12,'center');
+  if(MP.role==='host'){
+    txt('КОД '+(MP.code||''),W/2,44,12,'center');
+    txt((MP.st&&MP.st.joined)?'СОПЕРНИК ЗДЕСЬ':'ЖДЁМ ВТОРОГО',W/2,76,8,'center');
+  }else{
+    txt('ЖДЁМ СТАРТА ХОСТА',W/2,60,8,'center');
+  }
+  for(const b of getBtns())drawBtn(b);
+}
+setInterval(async()=>{
+  if(S.mode!=='mplobby'||!MP.token)return;
+  try{
+    if(MP.role==='host'){
+      MP.st=await api('/state?token='+encodeURIComponent(MP.token));
+    }else{
+      const v=await api('/view?token='+encodeURIComponent(MP.token));
+      if(v.snap){MP.snap=v.snap;applySnap(v.snap);}
+    }
+  }catch(e){}
+},300);
+
 /* ---------- ввод ---------- */
 function toC(e){
   /* картинка вписана в элемент с полями (object-fit: contain), пересчитываем с учётом полей */
@@ -1305,8 +1400,10 @@ function act(id){
   if(id==='play'){MP.on=false;if(!P.name){P.name=(prompt('Твоё имя','Эльф')||'').trim().slice(0,10)||'Эльф';save();}startGame();return;}
   if(id==='mp'){S.mode='mpmenu';return;}
   if(id==='mpl'){mpLocal();return;}
-  if(id==='rr'){if(S.rerolls>0){S.rerolls--;S.choices=pickPerks();}return;}
-  if(/^lu\d$/.test(id)){applyPerk(S.choices[+id.slice(2)]);S.mode='play';return;}
+  if(id==='rr'){if(MP.coop&&MP.role==='guest'){postInput({type:'rr'});return;}if(S.rerolls>0){S.rerolls--;S.choices=pickPerks();}return;}
+  if(/^lu\d$/.test(id)){if(MP.coop&&MP.role==='guest'){postInput({type:'pick',i:+id.slice(2)});return;}applyPerk(S.choices[+id.slice(2)]);S.mode='play';return;}
+  if(id==='mpstart'){startGame();return;}
+  if(id==='again'&&MP.coop){if(MP.role==='host')startGame();return;}
   if(/^pk\d+$/.test(id)){const c=S.pick;S.pick=null;S.mode='mpmenu';c.cb(c.opts[+id.slice(2)]);return;}
   if(id==='pkback'){const c=S.pick;S.pick=null;S.mode='mpmenu';c.cb(null);return;}
   if(id==='mpc'){mpCreate();return;}
@@ -1387,7 +1484,8 @@ function release(){
   const pw=Math.min(1,L/MAXP);
   const dx=-(S.cur.x-S.p0.x)/L;
   const dy=-Math.max(0,S.cur.y-S.p0.y)/L;
-  shoot(dx,dy,pw);
+  if(S.coop&&MP.role==='guest'){postInput({type:'shot',ux:dx,uy:dy,pw});postInput({type:'pull',vx:0,vy:0});}
+  else shoot(dx,dy,pw);
   S.cool=0.25*(1-0.28*P.up.rapid)*(1-0.12*Math.min(5,S.perk.rate))*(S.evo.valar?0.5:1)*(S.heroId==='las'?0.6:1)*(S.boost.quick>0?0:1);
 }
 cv.addEventListener('pointerup',e=>{GEST=true;setTimeout(()=>{GEST=false},50);if(e.pointerId===S.pid){release();S.pid=null;}});
@@ -1398,9 +1496,12 @@ let last=performance.now();
 function frame(now){
   const dt=Math.min(0.05,(now-last)/1000);
   last=now;
-  if(['pause','top','shop','heroes','helpers','mpres','mpwait','mpmenu','mppick','levelup','bestiary','mprooms'].includes(S.mode))S.t+=dt;
+  if(['pause','top','shop','heroes','helpers','mpres','mpwait','mpmenu','mppick','levelup','bestiary','mprooms','mplobby'].includes(S.mode))S.t+=dt;
+  else if(MP.coop&&MP.role==='guest'){S.cool=Math.max(0,S.cool-dt);}
   else if(S.hitstop>0)S.hitstop-=dt;
   else update(dt);
+  if(MP.coop&&MP.role==='guest'&&MP.snap)applySnap(MP.snap);
+  if(MP.coop&&MP.role==='host'&&S.mode!=='title'&&now-(MP.lastSync||0)>90){MP.lastSync=now;syncHost();}
   draw();
   requestAnimationFrame(frame);
 }
