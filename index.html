@@ -35,6 +35,8 @@ const SPR={
  nazgul:["...#####...","..#######..",".#.#####.#.","..#######..","..#######..","...#####...","..#######..",".#########.","#.#.#.#.#.#"],
  ent:["...#.#.#...","..#######..",".#########.","###.###.###","###########","#.#######.#","....###....","...#####...","..###.###..","..##...##..","..#.....#.."],
  crow:["##...##",".#####.","#######","#.###.#"],
+ elfOrod:["..#####..","..#####..","..##.##..","..#####..","...###...","..#####..",".#######.","..#####..","..#...#..","..#...#..",".##...##."],
+ elfLas:["...#.#...","..#####..","..##.##..","...###...","..#####..","..#.#.#..",".#######.","...###...","..#...#..","..#...#..",".##...##."],
  coin:[".###.","#...#","#.#.#","#...#",".###."],
  tri:["#...#",".#.#.","#####",".#.#.","#...#"],
  heart:[".#.#.","#####",".###.","..#..","....."],
@@ -42,6 +44,7 @@ const SPR={
 };
 
 /* метка героя над эльфом */
+const HSPR={lir:SPR.elf,orod:SPR.elfOrod,las:SPR.elfLas};
 const HMARK={lir:[".#.","###",".#."],orod:["###","#.#","###"],las:["#.#","###","#.#"]};
 /* ---------- локации ---------- */
 const BIOMES=[
@@ -83,7 +86,10 @@ const UPG=[
  {k:'gold',name:'ЗОЛОТО',max:3,base:120,desc:'очки +20%'},
  {k:'split',name:'ДВОЙНОЙ',max:2,base:220,desc:'+2 стрелы'},
  {k:'luck',name:'УДАЧА',max:3,base:110,desc:'больше призов'},
- {k:'hunter',name:'ОХОТНИК',max:3,base:170,desc:'урон по боссам'}
+ {k:'hunter',name:'ОХОТНИК',max:3,base:170,desc:'урон по боссам'},
+ {k:'fire',name:'ОГОНЬ',max:3,base:150,desc:'стрелы горят'},
+ {k:'fw',name:'САЛЮТ',max:3,base:200,desc:'взрыв в толпе'},
+ {k:'ice',name:'ЛЁД',max:2,base:180,desc:'стан при попад.'}
 ];
 const UKEYS=UPG.map(u=>u.k);
 const ACH={first:'ПЕРВАЯ КРОВЬ',streak:'МЕТКИЙ ГЛАЗ',b_troll:'ПОБЕДА НАД ТРОЛЛЕМ',b_rider:'ОТРАЖЕНИЕ ВСАДНИКА',b_balrog:'ГИБЕЛЬ ДЕМОНА',b_nazgul:'ЛЕЗВИЕ НАЗГУЛА',b_ent:'ЛЕС ВОССТАЛ',wave5:'ПЯТЬ ВОЛН',wave10:'ДЕСЯТЬ ВОЛН',wave15:'ПЯТНАДЦАТЬ ВОЛН',noloss:'БЕЗ ПОТЕРЬ',buy:'ПОКУПАТЕЛЬ',boom:'ВЗРЫВНОЙ ВЫСТРЕЛ',top1:'ЛУЧШИЙ В ТАБЛИЦЕ'};
@@ -236,9 +242,9 @@ function newGame(mode){
      pulling:false,p0:null,cur:null,pid:null,shake:0,flash:0,cool:0,t:0,
      demo:[],demoT:0,gameOverT:0,combo:0,comboT:0,lossWave:false,toast:null,
      from:'title',lvlBefore:levelOf(P.xp),levelUp:0,newRecord:false,kills:{},booms:0,
-     heroId:P.hero,chargeMult:1+0.1*(P.heroes[P.hero].lv-1),super:0,freezeT:0,
+     fws:[],heroId:P.hero,chargeMult:1+0.1*(P.heroes[P.hero].lv-1),super:0,freezeT:0,
      boost:{rage:0,slow:0,quick:0},armor:0,shopTab:0,
-     ht:{sokol:3.5,celitel:40,strazh:6,regen:30}};
+     ht:{sokol:3.5,celitel:40,strazh:6,regen:30,fw:12}};
 }
 newGame('title');
 
@@ -259,6 +265,7 @@ function ach(k){
 function startGame(){
   if(S.mode==='play'||S.mode==='banner')return;
   newGame('play');
+  if(MP.on){const hi=MP.net?(MP.role==='host'?0:1):MP.cur;if(MP.h&&MP.h[hi]){S.heroId=MP.h[hi];S.chargeMult=1+0.1*(P.heroes[S.heroId].lv-1);}}
   S.lives=3+P.up.vit;S.maxLives=5+P.up.vit;
   startWave(1);
 }
@@ -465,6 +472,19 @@ function helperBuy(id){
 }
 function helpersUpdate(dt){
   const T=S.ht;
+  if(P.up.fw>0){
+    T.fw-=dt;
+    if(T.fw<=0){
+      T.fw=12-2*P.up.fw;
+      const alive=S.en.filter(e=>!e.dead&&e.y>0);
+      if(alive.length){
+        const t=alive[Math.floor(Math.random()*alive.length)];
+        S.fws.push({x:t.x,y:t.y,t:0});
+        for(const o of alive){if(!o.dead&&Math.hypot(o.x-t.x,o.y-t.y)<=18){o.hp-=1;o.hit=0.1;if(o.hp<=0)killEnemy(o);}}
+        sfx.boom();
+      }
+    }
+  }
   if(P.up.regen>0){
     T.regen-=dt;
     if(T.regen<=0){
@@ -509,6 +529,8 @@ function updateEnemies(dt0){
   for(const e of S.en){
     if(e.dead)continue;
     if(e.hit>0)e.hit-=dt;
+    if(e.stunT>0){e.stunT-=dt;continue;}
+    if(e.burnT>0){e.burnT-=dt;e.burnAcc=(e.burnAcc||0)+dt;if(e.burnAcc>=0.5){e.burnAcc=0;e.hp-=1;e.hit=0.1;burst(e.x,e.y,2);if(e.hp<=0){killEnemy(e);continue;}}}
     if(e.type==='archer'){
       if(e.y<50)e.y+=e.sp*dt;
       else{
@@ -625,6 +647,8 @@ function updateArrows(dt){
       if(Math.abs(a.x-e.x)<=hr&&Math.abs(a.y-e.y)<=hr){
         a.hitIds.push(e);
         e.hp-=a.dmg*(e.boss?1+0.25*P.up.hunter:1);e.hit=0.1;a.left--;
+        if(P.up.fire>0)e.burnT=1+P.up.fire;
+        if(P.up.ice>0&&Math.random()<0.2*P.up.ice)e.stunT=1;
         sfx.hit();vib(8);
         if(e.hp<=0)killEnemy(e);
         if(a.left<=0){a.dead=true;break;}
@@ -670,6 +694,8 @@ function update(dt){
   if(S.gameOverT<9)S.gameOverT+=dt;
   if(S.comboT>0){S.comboT-=dt;if(S.comboT<=0)S.combo=0;}
   if(S.toast){S.toast.t-=dt;if(S.toast.t<=0)S.toast=null;}
+  for(const f of S.fws)f.t+=dt;
+  S.fws=S.fws.filter(f=>f.t<0.6);
   for(const k of BKEYS)if(S.boost[k]>0)S.boost[k]-=dt;
   ambUpdate(dt);
 
@@ -800,7 +826,7 @@ function drawWorld(){
   ctx.fillStyle='#fff';
   for(const s of S.eshots)line(s.x,s.y-4,s.x,s.y);
   for(const a of S.arrows)line(a.x-a.ux*6,a.y-a.uy*6,a.x,a.y);
-  spr(SPR.elf,EX-4,GROUND-11);
+  spr(HSPR[S.heroId]||SPR.elf,EX-4,GROUND-11);
   spr(HMARK[S.heroId],EX-1,GROUND-16);
 
   let nx=EX,ny=R,pv=null;
@@ -816,6 +842,7 @@ function drawWorld(){
     for(let k=0;k<=8;k++)px(nx+dx*k,ny+dy*k);
     for(let k=12;k<=70;k+=4)px(nx+dx*k,ny+dy*k);
   }
+  for(const f of S.fws){const r=18*f.t/0.6;for(let a=0;a<6.3;a+=0.35)px(f.x+Math.cos(a)*r,f.y+Math.sin(a)*r);}
   for(const p of S.parts)px(p.x,p.y);
   for(const p of S.pops)txt(p.txt,Math.round(p.x),Math.round(p.y),8,'center');
   ctx.restore();
@@ -847,7 +874,8 @@ function getBtns(){
   if(S.mode==='shop'){
     const tab=S.shopTab||0;
     const list=UPG.map((u,i)=>({id:'buy'+i,x:6,y:56+(i%5)*24,w:148,h:22,row:true,t:Math.floor(i/5)})).filter(b=>b.t===tab);
-    list.push({id:'tab0',x:6,y:36,w:46,h:14,label:'1/3'},{id:'tab1',x:56,y:36,w:46,h:14,label:'2/3'},{id:'tab2',x:106,y:36,w:46,h:14,label:'3/3'});
+    const pages=Math.ceil(UPG.length/5);
+    for(let k=0;k<pages;k++)list.push({id:'tab'+k,x:6+k*38,y:36,w:34,h:14,label:(k+1)+'/'+pages});
     if(S.from==='wave'){list.push({id:'heroes',x:6,y:218,w:70,h:18,label:'ГЕРОИ'});list.push({id:'back',x:84,y:218,w:70,h:18,label:'В БОЙ'});}
     else list.push({id:'back',x:20,y:218,w:120,h:18,label:'НАЗАД'});
     return list;
@@ -868,6 +896,7 @@ function getBtns(){
     list.push({id:'title',x:20,y:212,w:120,h:20,label:'НАЗАД'});
     return list;
   }
+  if(S.mode==='mppick')return [...S.pick.opts.map((id,i)=>({id:'pk'+i,x:20,y:60+i*26,w:120,h:22,label:HEROES[id].name})),{id:'pkback',x:20,y:60+S.pick.opts.length*26+8,w:120,h:22,label:'ОТМЕНА'}];
   if(S.mode==='mpmenu')return [{id:'mpl',x:20,y:60,w:120,h:22,label:'ОДИН ТЕЛЕФОН'},{id:'mpc',x:20,y:90,w:120,h:22,label:'СОЗДАТЬ'},{id:'mpj',x:20,y:120,w:120,h:22,label:'ВОЙТИ'},{id:'title',x:20,y:156,w:120,h:22,label:'НАЗАД'}];
   if(S.mode==='mpwait')return [{id:'title',x:20,y:156,w:120,h:22,label:'В НАЧАЛО'}];
   if(S.mode==='mpres')return [{id:'mp',x:20,y:128,w:120,h:22,label:'ЕЩЁ РАЗ'},{id:'title',x:20,y:156,w:120,h:22,label:'В НАЧАЛО'}];
@@ -963,6 +992,7 @@ function draw(){
     drawHelpers();
   }
   else if(S.mode==='mpmenu'){drawMpMenu();}
+  else if(S.mode==='mppick'){drawPick();}
   else if(S.mode==='mpwait'){drawMpWait();}
   else if(S.mode==='mpres'){drawMpRes();}
   else if(S.mode==='top'){
@@ -1051,17 +1081,34 @@ function myName(){
   return MP.n[MP.cur];
 }
 function askName(){return (prompt('Ваше имя',P.name||'Игрок 1')||'').trim().slice(0,10)||'Игрок 1';}
-function mpLocal(){
+async function mpLocal(){
   const a=askName();
   const b=(prompt('Имя игрока 2','Игрок 2')||'').trim().slice(0,10)||'Игрок 2';
-  MP={on:true,net:false,cur:0,s:[],w:[],n:[a,b]};
+  const h1=await pickHero(a,null);
+  if(!h1)return;
+  const h2=await pickHero(b,h1);
+  if(!h2)return;
+  MP={on:true,net:false,cur:0,s:[],w:[],n:[a,b],h:[h1,h2]};
   startGame();
+}
+/* выбор героя: возвращает id или null; exclude — герой, который уже взял соперник */
+function pickHero(who,exclude){
+  const opts=HERO_IDS.filter(id=>P.heroes[id].own&&id!==exclude);
+  if(opts.length===0){alert('Нет свободного героя. Купите ещё одного героя в магазине, чтобы игроки отличались.');return Promise.resolve(null);}
+  return new Promise(res=>{S.pick={who,opts,cb:res};S.mode='mppick';});
+}
+function drawPick(){
+  txt('ВЫБОР ГЕРОЯ',W/2,14,12,'center');
+  txt(S.pick.who,W/2,40,8,'center');
+  for(const b of getBtns())drawBtn(b);
 }
 async function mpCreate(){
   const a=askName();
+  const h=await pickHero(a,null);
+  if(!h)return;
   try{
-    const j=await api('/create',{name:a});
-    MP={on:true,net:true,cur:0,s:[],w:[],n:[a,''],token:j.token,role:'host',code:j.code,posted:false};
+    const j=await api('/create',{name:a,hero:h});
+    MP={on:true,net:true,cur:0,s:[],w:[],n:[a,''],h:[h,null],token:j.token,role:'host',code:j.code,posted:false};
     alert('Код комнаты: '+j.code+'\nПередайте его второму игроку.');
     startGame();
   }catch(e){alert(e.message);}
@@ -1070,9 +1117,11 @@ async function mpJoin(){
   const c=(prompt('Код комнаты от первого игрока')||'').trim().toUpperCase();
   if(!c)return;
   const a=askName();
+  const h=await pickHero(a,null);
+  if(!h)return;
   try{
-    const j=await api('/join',{code:c,name:a});
-    MP={on:true,net:true,cur:0,s:[],w:[],n:['',a],token:j.token,role:'guest',code:c,posted:false};
+    const j=await api('/join',{code:c,name:a,hero:h});
+    MP={on:true,net:true,cur:0,s:[],w:[],n:['',a],h:[j.hostHero,h],token:j.token,role:'guest',code:c,posted:false};
     startGame();
   }catch(e){alert(e.message);}
 }
@@ -1115,13 +1164,15 @@ function act(id){
   if(id==='play'){MP.on=false;if(!P.name){P.name=(prompt('Твоё имя','Эльф')||'').trim().slice(0,10)||'Эльф';save();}startGame();return;}
   if(id==='mp'){S.mode='mpmenu';return;}
   if(id==='mpl'){mpLocal();return;}
+  if(/^pk\d+$/.test(id)){const c=S.pick;S.pick=null;S.mode='mpmenu';c.cb(c.opts[+id.slice(2)]);return;}
+  if(id==='pkback'){const c=S.pick;S.pick=null;S.mode='mpmenu';c.cb(null);return;}
   if(id==='mpc'){mpCreate();return;}
   if(id==='mpj'){mpJoin();return;}
   if(id==='heroes'){S.heroFrom=S.mode;S.mode='heroes';return;}
   if(id==='hback'){S.mode=S.heroFrom==='shop'?'shop':'title';return;}
   if(id==='helpers'){S.mode='helpers';return;}
   if(id==='shop'){MP.on=false;S.mode='shop';S.from='title';S.shopTab=0;return;}
-  if(/^tab[0-2]$/.test(id)){S.shopTab=+id.slice(3);return;}
+  if(/^tab\d+$/.test(id)){S.shopTab=+id.slice(3);return;}
   if(id==='top'){S.mode='top';return;}
   if(id==='snd'){P.snd=!P.snd;save();tone(170,0.05,'square',0.06);return;}
   if(id==='vib'){P.vib=!P.vib;save();vib(20);return;}
@@ -1199,7 +1250,7 @@ let last=performance.now();
 function frame(now){
   const dt=Math.min(0.05,(now-last)/1000);
   last=now;
-  if(['pause','top','shop','heroes','helpers','mpres','mpwait','mpmenu'].includes(S.mode))S.t+=dt;
+  if(['pause','top','shop','heroes','helpers','mpres','mpwait','mpmenu','mppick'].includes(S.mode))S.t+=dt;
   else update(dt);
   draw();
   requestAnimationFrame(frame);

@@ -32,6 +32,9 @@ function makeCode() {
 function cleanName(n) {
   return String(n || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 10);
 }
+function validHero(h) {
+  return ['lir', 'orod', 'las'].includes(h) ? h : 'lir';
+}
 function cleanNum(n, max) {
   const v = Math.floor(Number(n));
   return Number.isFinite(v) ? Math.min(max, Math.max(0, v)) : 0;
@@ -74,8 +77,10 @@ const server = http.createServer((req, res) => {
       do { code = makeCode(); } while (rooms.has(code));
       const token = crypto.randomBytes(16).toString('hex');
       const name = cleanName(b.name) || 'Игрок 1';
+      const hero = validHero(b.hero);
       rooms.set(code, {
         created: Date.now(),
+        heroes: { host: hero, guest: null },
         names: { host: name, guest: '' },
         tokens: { host: token, guest: null },
         results: { host: null, guest: null },
@@ -91,11 +96,14 @@ const server = http.createServer((req, res) => {
       const room = rooms.get(code);
       if (!room) return send(res, 404, { error: 'Комната с таким кодом не найдена' });
       if (room.tokens.guest) return send(res, 409, { error: 'Комната уже занята' });
+      const hero = validHero(b.hero);
+      if (room.heroes.host === hero) return send(res, 409, { error: 'Этот герой уже занят соперником' });
+      room.heroes.guest = hero;
       const token = crypto.randomBytes(16).toString('hex');
       room.tokens.guest = token;
       room.names.guest = cleanName(b.name) || 'Игрок 2';
       tokens.set(token, { code, role: 'guest' });
-      send(res, 200, { code, token, role: 'guest' });
+      send(res, 200, { code, token, role: 'guest', hostHero: room.heroes.host });
     });
   }
 
@@ -119,6 +127,7 @@ const server = http.createServer((req, res) => {
       code: r.code,
       names: room.names,
       joined: !!room.tokens.guest,
+      heroes: room.heroes,
       posted: { host: !!room.results.host, guest: !!room.results.guest },
       done,
       scores: done ? { host: room.results.host.s, guest: room.results.guest.s } : null,
