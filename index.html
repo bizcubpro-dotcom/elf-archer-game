@@ -265,7 +265,8 @@ setInterval(()=>{
 
 /* ---------- состояние ---------- */
 const STARS=[];
-for(let i=0;i<46;i++)STARS.push({x:Math.floor(Math.random()*W),y:Math.floor(Math.random()*(GROUND-8)),b:Math.random()<0.5});
+let SEED=12345;const srnd=()=>(SEED=(SEED*16807)%2147483647)/2147483647;
+for(let i=0;i<46;i++)STARS.push({x:Math.floor(srnd()*W),y:Math.floor(srnd()*(GROUND-8)),b:srnd()<0.5});
 let AMB=[];
 
 let S;
@@ -1345,6 +1346,7 @@ function buildSnap(){
     drops:S.drops.map(d=>({type:d.type,x:d.x,y:d.y,kind:d.kind})),
     pops:S.pops.map(p=>({x:p.x,y:p.y,t:p.t,txt:p.txt})),
     fws:S.fws.map(f=>({x:f.x,y:f.y,t:f.t})),
+    amb:AMB.map(a=>({x:a.x,y:a.y,k:a.k})),demo:S.demo.map(o=>({x:o.x,y:o.y,ph:o.ph,sp:o.sp})),parts:S.parts.map(p=>({x:p.x,y:p.y,life:p.life})),
     choices:S.choices,rerolls:S.rerolls,toast:S.toast,won:S.won,hpull,pulls:Object.assign({},S.pulls||{},hpull?{0:hpull}:{})};
 }
 function applySnap(sn){
@@ -1353,6 +1355,7 @@ function applySnap(sn){
     bannerText:sn.bannerText,bannerSub:sn.bannerSub,boost:sn.boost,flash:sn.flash,shake:sn.shake,
     heroId:sn.heroH,heroG:sn.heroG,en:sn.en,arrows:sn.arrows,eshots:sn.eshots,drops:sn.drops,pops:sn.pops,fws:sn.fws,
     choices:sn.choices||[],rerolls:sn.rerolls,toast:sn.toast,won:sn.won,hpull:sn.hpull,pulls:sn.pulls||{},t:sn.t,coop:true});
+  AMB=sn.amb||[];S.demo=sn.demo||[];S.parts=sn.parts||[];
   S.en.forEach(e=>{e.dead=false;});
   MP.live=true;
 }
