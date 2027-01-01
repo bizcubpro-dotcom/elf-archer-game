@@ -1,6 +1,7 @@
-// Посредник для режима «два игрока по сети» игры «Стрелы Лориэна».
+// Посредник для совместной игры «Стрелы Лориэна»: общее поле на 2–5 игроков.
 // Без внешних зависимостей. Слушает только 127.0.0.1, наружу отдаёт nginx по пути /elf-api/.
-// Комнаты живут 2 часа в памяти, результаты хранятся только пока жива комната.
+// Хост (слот 0) ведёт симуляцию и шлёт снимок поля, остальные (слоты 1–4) шлют выстрелы и натяжение.
+// Комнаты живут 2 часа в памяти.
 const http = require('http');
 const crypto = require('crypto');
 
@@ -8,20 +9,24 @@ const PORT = +process.env.PORT || 3400;
 const HOST = process.env.HOST || '127.0.0.1';
 const TTL = 2 * 3600 * 1000;
 const MAX_ROOMS = 300;
+const MAX_PLAYERS = 5;
 const MAX_BODY = 2048;
+const MAX_SNAP = 32768;
+const HEROES = ['lir', 'orod', 'las', 'gand', 'arag'];
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-const rooms = new Map(); // code -> { created, names:{host,guest}, tokens:{host,guest}, results:{host,guest} }
-const tokens = new Map(); // token -> { code, role }
+const rooms = new Map(); // code -> { created, players:[{slot,name,hero,token}], snap, inbox, pulls, results:[] }
+const tokens = new Map(); // token -> { code, slot }
 
+function dropRoom(code) {
+  const room = rooms.get(code);
+  if (!room) return;
+  for (const p of room.players) tokens.delete(p.token);
+  rooms.delete(code);
+}
 setInterval(() => {
   const now = Date.now();
-  for (const [code, room] of rooms) {
-    if (now - room.created > TTL) {
-      for (const role of ['host', 'guest']) if (room.tokens[role]) tokens.delete(room.tokens[role]);
-      rooms.delete(code);
-    }
-  }
+  for (const [code, room] of rooms) if (now - room.created > TTL) dropRoom(code);
 }, 60000).unref();
 
 function makeCode() {
@@ -33,7 +38,7 @@ function cleanName(n) {
   return String(n || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 10);
 }
 function validHero(h) {
-  return ['lir', 'orod', 'las', 'gand'].includes(h) ? h : 'lir';
+  return HEROES.includes(h) ? h : 'lir';
 }
 function cleanNum(n, max) {
   const v = Math.floor(Number(n));
@@ -63,7 +68,18 @@ function roomOf(token) {
   if (!t) return null;
   const room = rooms.get(t.code);
   if (!room) return null;
-  return { room, role: t.role, code: t.code };
+  return { room, slot: t.slot, code: t.code };
+}
+function publicPlayers(room) {
+  return room.players.map((p) => ({ slot: p.slot, name: p.name, hero: p.hero }));
+}
+// Совместимость с двумя игроками: поля host/guest для слотов 0 и 1.
+function pairOf(room, key) {
+  const out = {};
+  const h = room.players[0], g = room.players[1];
+  out.host = h ? key(h.slot) : null;
+  out.guest = g ? key(g.slot) : null;
+  return out;
 }
 
 const server = http.createServer((req, res) => {
@@ -80,16 +96,14 @@ const server = http.createServer((req, res) => {
       const hero = validHero(b.hero);
       rooms.set(code, {
         created: Date.now(),
-        heroes: { host: hero, guest: null },
+        players: [{ slot: 0, name, hero, token }],
         snap: null,
         inbox: [],
-        pull: null,
-        names: { host: name, guest: '' },
-        tokens: { host: token, guest: null },
-        results: { host: null, guest: null },
+        pulls: {},
+        results: {},
       });
-      tokens.set(token, { code, role: 'host' });
-      send(res, 200, { code, token, role: 'host' });
+      tokens.set(token, { code, slot: 0 });
+      send(res, 200, { code, token, slot: 0, role: 'host' });
     });
   }
 
@@ -98,15 +112,20 @@ const server = http.createServer((req, res) => {
       const code = String(b.code || '').toUpperCase().trim();
       const room = rooms.get(code);
       if (!room) return send(res, 404, { error: 'Комната с таким кодом не найдена' });
-      if (room.tokens.guest) return send(res, 409, { error: 'Комната уже занята' });
+      if (room.players.length >= MAX_PLAYERS) return send(res, 409, { error: 'Комната заполнена' });
       const hero = validHero(b.hero);
-      if (room.heroes.host === hero) return send(res, 409, { error: 'Этот герой уже занят соперником' });
-      room.heroes.guest = hero;
+      if (room.players.some((p) => p.hero === hero)) {
+        return send(res, 409, { error: 'Этот герой уже занят другим игроком' });
+      }
+      const slot = room.players.length;
       const token = crypto.randomBytes(16).toString('hex');
-      room.tokens.guest = token;
-      room.names.guest = cleanName(b.name) || 'Игрок 2';
-      tokens.set(token, { code, role: 'guest' });
-      send(res, 200, { code, token, role: 'guest', hostHero: room.heroes.host });
+      room.players.push({ slot, name: cleanName(b.name) || 'Игрок ' + (slot + 1), hero, token });
+      tokens.set(token, { code, slot });
+      send(res, 200, {
+        code, token, slot, role: slot === 0 ? 'host' : 'guest',
+        hostHero: room.players[0].hero,
+        players: publicPlayers(room),
+      });
     });
   }
 
@@ -114,36 +133,36 @@ const server = http.createServer((req, res) => {
     return readBody(req, res, (b) => {
       const r = roomOf(b.token);
       if (!r) return send(res, 404, { error: 'Комната не найдена' });
-      if (!r.room.results[r.role]) {
-        r.room.results[r.role] = { s: cleanNum(b.s, 10000000), w: cleanNum(b.w, 999) };
+      if (!r.room.results[r.slot]) {
+        r.room.results[r.slot] = { s: cleanNum(b.s, 10000000), w: cleanNum(b.w, 999) };
       }
       send(res, 200, { ok: true });
     });
   }
 
-  /* совместная игра: хост шлёт состояние поля, гость шлёт выстрелы и натяжение */
   if (req.method === 'POST' && path === '/sync') {
     return readBody(req, res, (b) => {
       const r = roomOf(b.token);
-      if (!r || r.role !== 'host') return send(res, 404, { error: 'Комната не найдена' });
+      if (!r || r.slot !== 0) return send(res, 404, { error: 'Комната не найдена' });
       r.room.snap = b.snap && typeof b.snap === 'object' ? b.snap : null;
       const inputs = r.room.inbox.splice(0);
-      send(res, 200, { inputs, pull: r.room.pull });
-    }, 32768);
+      send(res, 200, { inputs, pulls: r.room.pulls, players: publicPlayers(r.room) });
+    }, MAX_SNAP);
   }
 
   if (req.method === 'POST' && path === '/input') {
     return readBody(req, res, (b) => {
       const r = roomOf(b.token);
-      if (!r || r.role !== 'guest') return send(res, 404, { error: 'Комната не найдена' });
+      if (!r || r.slot === 0) return send(res, 404, { error: 'Комната не найдена' });
       if (b.type === 'pull') {
         const clamp = (v) => Math.max(-14, Math.min(14, Number(v) || 0));
-        r.room.pull = { vx: clamp(b.vx), vy: clamp(b.vy) };
+        r.room.pulls[r.slot] = { vx: clamp(b.vx), vy: clamp(b.vy) };
         return send(res, 200, { ok: true });
       }
-      if (['shot', 'pick', 'rr'].includes(b.type) && r.room.inbox.length < 50) {
+      if (['shot', 'pick', 'rr'].includes(b.type) && r.room.inbox.length < 80) {
         r.room.inbox.push({
           type: b.type,
+          slot: r.slot,
           ux: Math.max(-1, Math.min(1, Number(b.ux) || 0)),
           uy: Math.max(-1, Math.min(1, Number(b.uy) || 0)),
           pw: Math.max(0, Math.min(1, Number(b.pw) || 0)),
@@ -156,15 +175,23 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'GET' && path === '/view') {
     const r = roomOf(url.searchParams.get('token'));
-    if (!r || r.role !== 'guest') return send(res, 404, { error: 'Комната не найдена' });
-    return send(res, 200, { snap: r.room.snap });
+    if (!r || r.slot === 0) return send(res, 404, { error: 'Комната не найдена' });
+    return send(res, 200, { snap: r.room.snap, players: publicPlayers(r.room) });
   }
 
   if (req.method === 'GET' && path === '/rooms') {
     const list = [];
     for (const [code, room] of rooms) {
-      if (!room.tokens.guest) {
-        list.push({ code, name: room.names.host, hero: room.heroes.host, minutes: Math.round((Date.now() - room.created) / 60000) });
+      if (room.players.length < MAX_PLAYERS) {
+        list.push({
+          code,
+          name: room.players[0].name,
+          hero: room.players[0].hero,
+          count: room.players.length,
+          taken: room.players.map((p) => p.hero),
+          max: MAX_PLAYERS,
+          minutes: Math.round((Date.now() - room.created) / 60000),
+        });
       }
     }
     return send(res, 200, { rooms: list.slice(-20).reverse() });
@@ -174,16 +201,24 @@ const server = http.createServer((req, res) => {
     const r = roomOf(url.searchParams.get('token'));
     if (!r) return send(res, 404, { error: 'Комната не найдена' });
     const { room } = r;
-    const done = !!(room.results.host && room.results.guest);
+    const players = publicPlayers(room);
+    const done = room.players.length > 0 && room.players.every((p) => room.results[p.slot]);
+    const names = pairOf(room, (s) => room.players[s].name);
+    const heroes = pairOf(room, (s) => room.players[s].hero);
+    const posted = pairOf(room, (s) => !!room.results[s]);
+    const scores = done ? pairOf(room, (s) => room.results[s].s) : null;
+    const waves = done ? pairOf(room, (s) => room.results[s].w) : null;
     return send(res, 200, {
       code: r.code,
-      names: room.names,
-      joined: !!room.tokens.guest,
-      heroes: room.heroes,
-      posted: { host: !!room.results.host, guest: !!room.results.guest },
+      players,
+      count: players.length,
+      joined: players.length > 1,
+      names,
+      heroes,
+      posted,
       done,
-      scores: done ? { host: room.results.host.s, guest: room.results.guest.s } : null,
-      waves: done ? { host: room.results.host.w, guest: room.results.guest.w } : null,
+      scores,
+      waves,
     });
   }
 
