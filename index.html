@@ -108,6 +108,8 @@ const BOOSTS={
  quick:{n:'БЫСТРО',icon:["..#..",".##..","#####","..##.","..#.."]}
 };
 
+/* перки внутри забега: выбираются при повышении уровня (как в Vampire Survivors) */
+const PERKS={multi:{n:'ЛИШНЯЯ СТРЕЛА',d:'+2 стрелы за выстрел'},dmg:{n:'ОСТРЫЙ НАКОНЕЧНИК',d:'урон +1'},rate:{n:'БЫСТРЫЕ РУКИ',d:'перезарядка -12%'},auto:{n:'АВТОСТРЕЛЬБА',d:'стреляет сам'},pierce:{n:'ПРОБИВ',d:'стрела пробивает +1'},fire:{n:'ОГНЕННАЯ СТРЕЛА',d:'горит сильнее'},ice:{n:'ЛЕДЯНАЯ СТРЕЛА',d:'шанс стана +20%'},bomb:{n:'ВЗРЫВ ВОКРУГ',d:'бомба у эльфа'},shield:{n:'ЩИТ',d:'+1 щит'},heal:{n:'ЗДОРОВЬЕ',d:'+1 макс, +2 жизни'}};
 const defHeroes=()=>({lir:{own:true,lv:1},orod:{own:false,lv:1},las:{own:false,lv:1}});
 const defHelpers=()=>({sokol:0,celitel:0,mag:0,strazh:0});
 const P={best:0,wallet:0,xp:0,ach:{},up:{},top:[],snd:true,vib:true,heroes:defHeroes(),helpers:defHelpers(),hero:'lir'};
@@ -242,9 +244,9 @@ function newGame(mode){
      pulling:false,p0:null,cur:null,pid:null,shake:0,flash:0,cool:0,t:0,
      demo:[],demoT:0,gameOverT:0,combo:0,comboT:0,lossWave:false,toast:null,
      from:'title',lvlBefore:levelOf(P.xp),levelUp:0,newRecord:false,kills:{},booms:0,
-     fws:[],heroId:P.hero,chargeMult:1+0.1*(P.heroes[P.hero].lv-1),super:0,freezeT:0,
+     fws:[],perk:{multi:0,dmg:0,rate:0,auto:0,pierce:0,fire:0,ice:0,bomb:0},lvl:1,xp:0,xpNeed:5,levelPending:false,choices:[],autoT:1,heroId:P.hero,chargeMult:1+0.1*(P.heroes[P.hero].lv-1),super:0,freezeT:0,
      boost:{rage:0,slow:0,quick:0},armor:0,shopTab:0,
-     ht:{sokol:3.5,celitel:40,strazh:6,regen:30,fw:12}};
+     ht:{sokol:3.5,celitel:40,strazh:6,regen:30,fw:12,bomb:20}};
 }
 newGame('title');
 
@@ -360,6 +362,7 @@ function killEnemy(e){
   if(isOrc(e))sfx.groan();else sfx.die();vib(25);
   ach('first');
   if(S.combo>=6)ach('streak');
+  S.drops.push({type:'gem',v:1+Math.floor(S.wave/4),x:e.x,y:e.y,dead:false});
   if(e.boss){
     S.shake=0.5;
     ach('b_'+e.type);
@@ -385,7 +388,9 @@ function killEnemy(e){
     ach('boom');
   }
 }
+function gainXp(v){S.xp+=v;if(S.xp>=S.xpNeed){S.xp-=S.xpNeed;S.lvl++;S.xpNeed=5+2*S.lvl;S.levelPending=true;sfx.ach();}}
 function collect(d){
+  if(d.type==='gem'){gainXp(d.v);return;}
   sfx.pick();vib(12);
   if(d.type==='coin'){addScore(50);S.pops.push({x:d.x,y:d.y,t:0.9,txt:'+50'});}
   else if(d.type==='tri'){S.triple+=6;S.pops.push({x:d.x,y:d.y,t:0.9,txt:'ТРОЙНОЙ'});}
@@ -402,15 +407,49 @@ function heroDmg(){
 function shoot(dx,dy,pw){
   const sp=(150+130*pw)*(1+0.25*P.up.speed)*(S.heroId==='las'?1.15:1);
   const angles=S.triple>0?[-0.2,0,0.2]:[0];
+  for(let i=1;i<=S.perk.multi;i++)angles.push(-0.12*i,0.12*i);
   if(P.up.split>0){const d=0.1*P.up.split;angles.push(-d,d);}
   if(S.triple>0)S.triple--;
   for(const a of angles){
     const c=Math.cos(a),s=Math.sin(a);
-    addArrow(dx*c-dy*s,dx*s+dy*c,sp,(1+P.up.power+heroDmg())*(S.boost.rage>0?2:1)*(Math.random()<0.1*P.up.crit?2:1),1+P.up.pierce);
+    addArrow(dx*c-dy*s,dx*s+dy*c,sp,(1+P.up.power+heroDmg()+S.perk.dmg)*(S.boost.rage>0?2:1)*(Math.random()<0.1*P.up.crit?2:1),1+P.up.pierce+S.perk.pierce);
   }
   sfx.shot();vib(6);
 }
 /* суперспособность героя: заряжается убийствами, тратится тапом по кнопке */
+function pickPerks(){
+  const pool=Object.keys(PERKS).filter(k=>!(S.perk[k]!==undefined&&S.perk[k]>=5));
+  const out=[];
+  while(out.length<3&&pool.length){out.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);}
+  return out;
+}
+function applyPerk(k){
+  if(k==='shield')S.shield++;
+  else if(k==='heal'){S.maxLives++;S.lives=Math.min(S.maxLives,S.lives+2);}
+  else S.perk[k]++;
+  sfx.buy();vib(15);
+}
+function drawLevelUp(){
+  ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';
+  txt('НОВЫЙ УРОВЕНЬ '+S.lvl,W/2,14,12,'center');
+  txt('ВЫБЕРИТЕ СИЛУ',W/2,40,8,'center');
+  S.choices.forEach((k,i)=>{const y=62+i*52;txt(PERKS[k].n,W/2,y+10,8,'center');txt(PERKS[k].d,W/2,y+24,8,'center');});
+  for(const b of getBtns())drawBtn(b);
+}
+function autoShot(){
+  let t=null,best=1e9;
+  for(const e of S.en){if(e.dead||e.y<=0)continue;const d=Math.hypot(e.x-EX,e.y-R);if(d<best){best=d;t=e;}}
+  if(!t)return;
+  const dx=t.x-EX,dy=t.y-R,l=Math.hypot(dx,dy)||1;
+  addArrow(dx/l,dy/l,250*(1+0.25*P.up.speed),1+P.up.power+S.perk.dmg,1+P.up.pierce+S.perk.pierce);
+  sfx.twang();
+}
+function bombBlast(){
+  const bx=EX,by=R-20;
+  S.fws.push({x:bx,y:by,t:0});
+  for(const o of S.en){if(!o.dead&&Math.hypot(o.x-bx,o.y-by)<=55){o.hp-=2;o.hit=0.1;if(o.hp<=0)killEnemy(o);}}
+  sfx.boom();
+}
 function superFire(){
   if(S.super<100||(S.mode!=='play'&&S.mode!=='banner'))return;
   S.super=0;
@@ -429,8 +468,9 @@ function superFire(){
 }
 function waveClear(){
   if(!S.lossWave){ach('noloss');const bonus=100*S.wave;addScore(bonus);S.toast={a:'ИДЕАЛЬНО',b:'+'+bonus,t:2};}
-  S.mode='shop';S.from='wave';S.combo=0;S.comboT=0;
+  S.combo=0;S.comboT=0;
   sfx.wave();vib([40,30,80]);save();
+  startWave(S.wave+1);
 }
 function buy(k){
   const u=UPG.find(x=>x.k===k);
@@ -472,6 +512,7 @@ function helperBuy(id){
 }
 function helpersUpdate(dt){
   const T=S.ht;
+  if(S.perk.bomb>0){T.bomb-=dt;if(T.bomb<=0){T.bomb=Math.max(8,20-3*S.perk.bomb);bombBlast();}}
   if(P.up.fw>0){
     T.fw-=dt;
     if(T.fw<=0){
@@ -647,8 +688,9 @@ function updateArrows(dt){
       if(Math.abs(a.x-e.x)<=hr&&Math.abs(a.y-e.y)<=hr){
         a.hitIds.push(e);
         e.hp-=a.dmg*(e.boss?1+0.25*P.up.hunter:1);e.hit=0.1;a.left--;
-        if(P.up.fire>0)e.burnT=1+P.up.fire;
-        if(P.up.ice>0&&Math.random()<0.2*P.up.ice)e.stunT=1;
+        if(P.up.fire+S.perk.fire>0)e.burnT=1+P.up.fire+S.perk.fire;
+        const ice=P.up.ice+S.perk.ice;
+        if(ice>0&&Math.random()<0.2*ice)e.stunT=1;
         sfx.hit();vib(8);
         if(e.hp<=0)killEnemy(e);
         if(a.left<=0){a.dead=true;break;}
@@ -669,6 +711,7 @@ function updateDrops(dt){
   for(const d of S.drops){
     if(d.dead)continue;
     d.y+=22*dt;d.x+=Math.sin(S.t*4+d.x)*3*dt;
+    if(d.type==='gem'){const gx=EX-d.x,gy=R-d.y,gl=Math.hypot(gx,gy)||1;if(gl<8){d.dead=true;collect(d);continue;}if(gl<60){d.x+=gx/gl*130*dt;d.y+=gy/gl*130*dt;}}
     if(mg>0&&d.y>H*0.4){
       d.x+=(EX-d.x)*dt*1.5*mg;
       d.y+=(H-22-d.y)*dt*0.8*mg;
@@ -710,6 +753,8 @@ function update(dt){
     S.banner-=dt;
     if(S.banner<=0)S.mode='play';
   }
+  if(S.mode==='play'&&S.perk.auto>0){S.autoT-=dt;if(S.autoT<=0){S.autoT=Math.max(0.35,1.6-0.3*S.perk.auto);autoShot();}}
+  if(S.levelPending&&(S.mode==='play'||S.mode==='banner')){S.levelPending=false;S.choices=pickPerks();S.mode='levelup';}
   if(S.mode==='play'){
     if(S.queue.length>0){
       S.spawnT-=dt;
@@ -821,7 +866,7 @@ function drawWorld(){
   for(const e of S.en)drawEnemy(e);
   for(const d of S.drops){
     const s=d.type==='coin'?SPR.coin:(d.type==='tri'?SPR.tri:(d.type==='boost'?BOOSTS[d.kind].icon:SPR.heart));
-    spr(s,d.x-2,d.y-2);
+    if(d.type==='gem')ctx.fillRect(Math.round(d.x)-1,Math.round(d.y)-1,2,2);else spr(s,d.x-2,d.y-2);
   }
   ctx.fillStyle='#fff';
   for(const s of S.eshots)line(s.x,s.y-4,s.x,s.y);
@@ -896,6 +941,7 @@ function getBtns(){
     list.push({id:'title',x:20,y:212,w:120,h:20,label:'НАЗАД'});
     return list;
   }
+  if(S.mode==='levelup')return S.choices.map((k,i)=>({id:'lu'+i,x:10,y:62+i*52,w:140,h:44,label:''}));
   if(S.mode==='mppick')return [...S.pick.opts.map((id,i)=>({id:'pk'+i,x:20,y:60+i*26,w:120,h:22,label:HEROES[id].name})),{id:'pkback',x:20,y:60+S.pick.opts.length*26+8,w:120,h:22,label:'ОТМЕНА'}];
   if(S.mode==='mpmenu')return [{id:'mpl',x:20,y:60,w:120,h:22,label:'ОДИН ТЕЛЕФОН'},{id:'mpc',x:20,y:90,w:120,h:22,label:'СОЗДАТЬ'},{id:'mpj',x:20,y:120,w:120,h:22,label:'ВОЙТИ'},{id:'title',x:20,y:156,w:120,h:22,label:'НАЗАД'}];
   if(S.mode==='mpwait')return [{id:'title',x:20,y:156,w:120,h:22,label:'В НАЧАЛО'}];
@@ -991,6 +1037,7 @@ function draw(){
   else if(S.mode==='helpers'){
     drawHelpers();
   }
+  else if(S.mode==='levelup'){drawLevelUp();}
   else if(S.mode==='mpmenu'){drawMpMenu();}
   else if(S.mode==='mppick'){drawPick();}
   else if(S.mode==='mpwait'){drawMpWait();}
@@ -1016,7 +1063,8 @@ function draw(){
     }
     if(S.mode==='play'||S.mode==='banner'||S.mode==='pause'){
       txt('СЧЁТ '+S.score,3,3);
-      txt('ВОЛНА '+S.wave,3,12);
+      txt('ВОЛНА '+S.wave+'  УР '+S.lvl,3,12);
+      ctx.fillStyle='#fff';ctx.fillRect(3,47,Math.round(154*S.xp/S.xpNeed),2);
       for(let i=0;i<S.lives;i++)spr(SPR.heart,W-6-i*6,3);
       ctx.fillRect(W-12,12,2,7);ctx.fillRect(W-8,12,2,7);
       if(S.combo>=3)txt('x'+Math.min(5,1+Math.floor(S.combo/3))+' КОМБО',W/2,3,8,'center');
@@ -1164,6 +1212,7 @@ function act(id){
   if(id==='play'){MP.on=false;if(!P.name){P.name=(prompt('Твоё имя','Эльф')||'').trim().slice(0,10)||'Эльф';save();}startGame();return;}
   if(id==='mp'){S.mode='mpmenu';return;}
   if(id==='mpl'){mpLocal();return;}
+  if(/^lu\d$/.test(id)){applyPerk(S.choices[+id.slice(2)]);S.mode='play';return;}
   if(/^pk\d+$/.test(id)){const c=S.pick;S.pick=null;S.mode='mpmenu';c.cb(c.opts[+id.slice(2)]);return;}
   if(id==='pkback'){const c=S.pick;S.pick=null;S.mode='mpmenu';c.cb(null);return;}
   if(id==='mpc'){mpCreate();return;}
@@ -1240,7 +1289,7 @@ function release(){
   const dx=-(S.cur.x-S.p0.x)/L;
   const dy=-Math.max(0,S.cur.y-S.p0.y)/L;
   shoot(dx,dy,pw);
-  S.cool=0.25*(1-0.28*P.up.rapid)*(S.heroId==='las'?0.6:1)*(S.boost.quick>0?0:1);
+  S.cool=0.25*(1-0.28*P.up.rapid)*(1-0.12*Math.min(5,S.perk.rate))*(S.heroId==='las'?0.6:1)*(S.boost.quick>0?0:1);
 }
 cv.addEventListener('pointerup',e=>{GEST=true;setTimeout(()=>{GEST=false},50);if(e.pointerId===S.pid){release();S.pid=null;}});
 cv.addEventListener('pointercancel',e=>{if(e.pointerId===S.pid){S.pulling=false;S.pid=null;}});
@@ -1250,7 +1299,7 @@ let last=performance.now();
 function frame(now){
   const dt=Math.min(0.05,(now-last)/1000);
   last=now;
-  if(['pause','top','shop','heroes','helpers','mpres','mpwait','mpmenu','mppick'].includes(S.mode))S.t+=dt;
+  if(['pause','top','shop','heroes','helpers','mpres','mpwait','mpmenu','mppick','levelup'].includes(S.mode))S.t+=dt;
   else update(dt);
   draw();
   requestAnimationFrame(frame);
