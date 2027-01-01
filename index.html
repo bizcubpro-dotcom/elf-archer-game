@@ -80,7 +80,10 @@ const UPG=[
  {k:'armor',name:'ДОСПЕХ',max:3,base:200,desc:'броня +1 на волну'},
  {k:'crit',name:'КРИТ',max:3,base:140,desc:'шанс x2 урона'},
  {k:'regen',name:'РЕГЕН',max:2,base:160,desc:'жизнь ~30с'},
- {k:'gold',name:'ЗОЛОТО',max:3,base:120,desc:'очки +20%'}
+ {k:'gold',name:'ЗОЛОТО',max:3,base:120,desc:'очки +20%'},
+ {k:'split',name:'ДВОЙНОЙ',max:2,base:220,desc:'+2 стрелы'},
+ {k:'luck',name:'УДАЧА',max:3,base:110,desc:'больше призов'},
+ {k:'hunter',name:'ОХОТНИК',max:3,base:170,desc:'урон по боссам'}
 ];
 const UKEYS=UPG.map(u=>u.k);
 const ACH={first:'ПЕРВАЯ КРОВЬ',streak:'МЕТКИЙ ГЛАЗ',b_troll:'ПОБЕДА НАД ТРОЛЛЕМ',b_rider:'ОТРАЖЕНИЕ ВСАДНИКА',b_balrog:'ГИБЕЛЬ ДЕМОНА',b_nazgul:'ЛЕЗВИЕ НАЗГУЛА',b_ent:'ЛЕС ВОССТАЛ',wave5:'ПЯТЬ ВОЛН',wave10:'ДЕСЯТЬ ВОЛН',wave15:'ПЯТНАДЦАТЬ ВОЛН',noloss:'БЕЗ ПОТЕРЬ',buy:'ПОКУПАТЕЛЬ',boom:'ВЗРЫВНОЙ ВЫСТРЕЛ',top1:'ЛУЧШИЙ В ТАБЛИЦЕ'};
@@ -355,7 +358,7 @@ function killEnemy(e){
     ach('b_'+e.type);
     for(let i=0;i<3;i++)S.drops.push({type:'coin',x:e.x+(i-1)*8,y:e.y,dead:false});
   }else{
-    const chance=e.type==='archer'?0.35:(e.type==='wolf'?0.15:0.25);
+    const chance=(e.type==='archer'?0.35:(e.type==='wolf'?0.15:0.25))*(1+0.15*P.up.luck);
     if(Math.random()<chance){
       const r=Math.random();
       const type=r<0.4?'coin':(r<0.65?'tri':(r<0.85?'boost':(S.lives<S.maxLives?'heart':'coin')));
@@ -392,6 +395,7 @@ function heroDmg(){
 function shoot(dx,dy,pw){
   const sp=(150+130*pw)*(1+0.25*P.up.speed)*(S.heroId==='las'?1.15:1);
   const angles=S.triple>0?[-0.2,0,0.2]:[0];
+  if(P.up.split>0){const d=0.1*P.up.split;angles.push(-d,d);}
   if(S.triple>0)S.triple--;
   for(const a of angles){
     const c=Math.cos(a),s=Math.sin(a);
@@ -620,7 +624,7 @@ function updateArrows(dt){
       const hr=e.boss?7:5;
       if(Math.abs(a.x-e.x)<=hr&&Math.abs(a.y-e.y)<=hr){
         a.hitIds.push(e);
-        e.hp-=a.dmg;e.hit=0.1;a.left--;
+        e.hp-=a.dmg*(e.boss?1+0.25*P.up.hunter:1);e.hit=0.1;a.left--;
         sfx.hit();vib(8);
         if(e.hp<=0)killEnemy(e);
         if(a.left<=0){a.dead=true;break;}
@@ -842,8 +846,8 @@ function getBtns(){
   }
   if(S.mode==='shop'){
     const tab=S.shopTab||0;
-    const list=UPG.map((u,i)=>({id:'buy'+i,x:6,y:56+(i%6)*24,w:148,h:22,row:true,t:i<6?0:1})).filter(b=>b.t===tab);
-    list.push({id:'tab0',x:6,y:36,w:72,h:14,label:'УЛУЧШ.'},{id:'tab1',x:82,y:36,w:72,h:14,label:'ДОП.'});
+    const list=UPG.map((u,i)=>({id:'buy'+i,x:6,y:56+(i%5)*24,w:148,h:22,row:true,t:Math.floor(i/5)})).filter(b=>b.t===tab);
+    list.push({id:'tab0',x:6,y:36,w:46,h:14,label:'1/3'},{id:'tab1',x:56,y:36,w:46,h:14,label:'2/3'},{id:'tab2',x:106,y:36,w:46,h:14,label:'3/3'});
     if(S.from==='wave'){list.push({id:'heroes',x:6,y:218,w:70,h:18,label:'ГЕРОИ'});list.push({id:'back',x:84,y:218,w:70,h:18,label:'В БОЙ'});}
     else list.push({id:'back',x:20,y:218,w:120,h:18,label:'НАЗАД'});
     return list;
@@ -888,8 +892,8 @@ function drawShop(){
   txt('ОЧКИ '+P.wallet,W/2,26,8,'center');
   const tab=S.shopTab||0;
   UPG.forEach((u,i)=>{
-    if((i<6?0:1)!==tab)return;
-    const y=56+(i%6)*24,lvl=P.up[u.k];
+    if(Math.floor(i/5)!==tab)return;
+    const y=56+(i%5)*24,lvl=P.up[u.k];
     drawRow(y,22);
     txt(u.name,10,y+3,8,'left');
     txt(u.desc,10,y+12,8,'left');
@@ -977,14 +981,17 @@ function draw(){
       for(const b of getBtns())drawBtn(b);
     }
     if(S.mode==='play'||S.mode==='banner'||S.mode==='pause'){
-      txt('СЧЁТ '+S.score,4,4);
-      txt('ВОЛНА '+S.wave,4,14);
-      if(S.combo>=3)txt('x'+Math.min(5,1+Math.floor(S.combo/3))+' КОМБО',W/2,4,8,'center');
-      if(S.triple>0){spr(SPR.tri,4,25);txt('x'+S.triple,14,25);}
-      if(S.shield>0){spr(SPR.shield,4,35);txt('x'+S.shield,14,35);}
-      for(let i=0;i<S.lives;i++)spr(SPR.heart,W-6-i*6,4);
-      ctx.fillRect(4,46,2,7);ctx.fillRect(8,46,2,7);
-      if(S.armor>0)txt('БРОНЯ '+S.armor,30,46,8);
+      txt('СЧЁТ '+S.score,3,3);
+      txt('ВОЛНА '+S.wave,3,12);
+      for(let i=0;i<S.lives;i++)spr(SPR.heart,W-6-i*6,3);
+      ctx.fillRect(W-12,12,2,7);ctx.fillRect(W-8,12,2,7);
+      if(S.combo>=3)txt('x'+Math.min(5,1+Math.floor(S.combo/3))+' КОМБО',W/2,3,8,'center');
+      let ly=22;
+      if(S.triple>0){spr(SPR.tri,3,ly);txt(String(S.triple),12,ly);ly+=9;}
+      if(S.shield>0){spr(SPR.shield,3,ly);txt(String(S.shield),12,ly);ly+=9;}
+      if(S.armor>0){txt('БР '+S.armor,3,ly);}
+      let by=22;
+      for(const k of BKEYS){if(S.boost[k]>0){txt(BOOSTS[k].n+' '+Math.ceil(S.boost[k]),W-3,by,8,'right');by+=9;}}
       const boss=S.en.find(e=>e.boss&&!e.dead);
       if(boss){
         txt(BOSS_NAME[boss.type],W/2,56,8,'center');
@@ -993,16 +1000,10 @@ function draw(){
         ctx.fillRect(20,68,1,4);ctx.fillRect(139,68,1,4);
         ctx.fillRect(21,69,Math.max(0,Math.round(118*boss.hp/boss.max)),2);
       }
-      let by=14;for(const k of BKEYS){if(S.boost[k]>0){txt(BOOSTS[k].n+' '+Math.ceil(S.boost[k]),W-4,by,8,'right');by+=10;}}
-      /* суперспособность героя */
+      /* суперспособность героя: тонкая полоска, когда заряжена - подпись */
       ctx.fillStyle='#fff';
-      if(S.super>=100){
-        ctx.fillRect(4,78,60,10);
-        ctx.fillStyle='#000';txt('СУПЕР',34,79,8,'center');ctx.fillStyle='#fff';
-      }else{
-        txt('СУПЕР '+Math.floor(S.super)+'%',4,78,8);
-        ctx.fillRect(4,88,Math.round(60*S.super/100),1);
-      }
+      if(S.super>=100)txt('СУПЕР',3,79,8);
+      ctx.fillRect(3,88,Math.round(60*Math.min(100,S.super)/100),2);
     }
     if(S.mode==='banner'){
       ctx.fillStyle='#000';ctx.fillRect(0,86,W,52);
@@ -1047,7 +1048,7 @@ function act(id){
   if(id==='hback'){S.mode=S.heroFrom==='shop'?'shop':'title';return;}
   if(id==='helpers'){S.mode='helpers';return;}
   if(id==='shop'){MP.on=false;S.mode='shop';S.from='title';S.shopTab=0;return;}
-  if(id==='tab0'||id==='tab1'){S.shopTab=+id.slice(3);return;}
+  if(/^tab[0-2]$/.test(id)){S.shopTab=+id.slice(3);return;}
   if(id==='top'){S.mode='top';return;}
   if(id==='snd'){P.snd=!P.snd;save();tone(170,0.05,'square',0.06);return;}
   if(id==='vib'){P.vib=!P.vib;save();vib(20);return;}
@@ -1089,7 +1090,7 @@ cv.addEventListener('pointerdown',e=>{
   if(b){act(b.id);return;}
   if(S.mode==='title'){startGame();return;}
   if(S.mode==='play'||S.mode==='banner'){
-    if(p.x<=18&&p.y>=44&&p.y<=56){S.prev=S.mode;S.mode='pause';S.pulling=false;return;}
+    if(p.x>=W-18&&p.y<=20){S.prev=S.mode;S.mode='pause';S.pulling=false;return;}
     if(p.x>=4&&p.x<=64&&p.y>=78&&p.y<=88){superFire();return;}
     if(p.y>H*0.35&&!S.pulling&&S.cool<=0){
       S.pulling=true;S.p0=p;S.cur=p;S.pid=e.pointerId;
