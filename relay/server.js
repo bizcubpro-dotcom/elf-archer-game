@@ -33,7 +33,7 @@ function cleanName(n) {
   return String(n || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 10);
 }
 function validHero(h) {
-  return ['lir', 'orod', 'las'].includes(h) ? h : 'lir';
+  return ['lir', 'orod', 'las', 'gand'].includes(h) ? h : 'lir';
 }
 function cleanNum(n, max) {
   const v = Math.floor(Number(n));

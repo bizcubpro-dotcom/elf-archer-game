@@ -39,6 +39,7 @@ const SPR={
  wraith:["..#####..",".#######.","#.#.#.#.#","#########","#########","#.#.#.#.#","##.#.#.##","..#...#.."],
  stonetroll:["...#####...","..#######..",".#########.","##.#####.##","###########","#.#######.#","..#######..","..##...##..","..##...##.."],
  chest:["#####","#.#.#","#####","#...#","#####"],
+ gand:["...###...","..#####..","...###...","..#####..",".#######.","..#####..",".#######.","..#.#.#..","..#...#..","..#...#..",".##...##."],
  crow:["##...##",".#####.","#######","#.###.#"],
  elfOrod:["..#####..","..#####..","..##.##..","..#####..","...###...","..#####..",".#######.","..#####..","..#...#..","..#...#..",".##...##."],
  elfLas:["...#.#...","..#####..","..##.##..","...###...","..#####..","..#.#.#..",".#######.","...###...","..#...#..","..#...#..",".##...##."],
@@ -49,8 +50,8 @@ const SPR={
 };
 
 /* метка героя над эльфом */
-const HSPR={lir:SPR.elf,orod:SPR.elfOrod,las:SPR.elfLas};
-const HMARK={lir:[".#.","###",".#."],orod:["###","#.#","###"],las:["#.#","###","#.#"]};
+const HSPR={lir:SPR.elf,orod:SPR.elfOrod,las:SPR.elfLas,gand:SPR.gand};
+const HMARK={lir:[".#.","###",".#."],orod:["###","#.#","###"],las:["#.#","###","#.#"],gand:["#.#","#.#","###"]};
 /* ---------- локации ---------- */
 const BIOMES=[
  {n:'ЛЕС ЛОРИЭНА',ground:'grass',weather:'none'},
@@ -61,11 +62,11 @@ const BIOMES=[
 const biomeOf=n=>Math.floor((Math.max(1,n)-1)/5)%BIOMES.length;
 
 /* ---------- герои и помощники ---------- */
-const HERO_IDS=['lir','orod','las'];
+const HERO_IDS=['lir','orod','las','gand'];
 const HEROES={
  lir:{name:'ЛИРАНЕЛЬ',cost:0,pas:'ПАС: +1 щит/волну',sup:'СУП: заморозка'},
  orod:{name:'ОРОДРЕТ',cost:600,pas:'ПАС: +1 урон',sup:'СУП: пронзающий'},
- las:{name:'ЛАСГАЛЭН',cost:900,pas:'ПАС: быстрее',sup:'СУП: залп 7 стрел'}
+ las:{name:'ЛАСГАЛЭН',cost:900,pas:'ПАС: быстрее',sup:'СУП: залп 7 стрел'},gand:{name:'ГЭНДАЛЬФ',cost:1200,pas:'ПАС: +50% опыта',sup:'СУП: вспышка'}
 };
 const HELP_IDS=['sokol','celitel','mag','strazh'];
 const HELPERS={
@@ -137,7 +138,7 @@ const UNLOCK={orod:300,las:800};
 const EVO_REQ={lorien:{multi:3,dmg:2},flame:{fire:2,auto:1},frost:{ice:2,multi:2},valar:{rate:3,dmg:3}};
 /* перки внутри забега: выбираются при повышении уровня (как в Vampire Survivors) */
 const PERKS={magnet:{n:'МАГНИТ ЭЛЬФА',d:'призы летят к эльфу'},lorien:{n:'ЛУК ЛОРИЭНА',d:'+2 стрелы, +2 урон'},flame:{n:'ПЛАМЕННЫЙ ДОЖДЬ',d:'все стрелы жгут'},frost:{n:'ЛЕДЯНОЙ ДОЖДЬ',d:'стан почти всегда'},valar:{n:'ГНЕВ ВАЛАР',d:'перезарядка вдвое быстрее'},multi:{n:'ЛИШНЯЯ СТРЕЛА',d:'+2 стрелы за выстрел'},dmg:{n:'ОСТРЫЙ НАКОНЕЧНИК',d:'урон +1'},rate:{n:'БЫСТРЫЕ РУКИ',d:'перезарядка -12%'},auto:{n:'АВТОСТРЕЛЬБА',d:'стреляет сам'},pierce:{n:'ПРОБИВ',d:'стрела пробивает +1'},fire:{n:'ОГНЕННАЯ СТРЕЛА',d:'горит сильнее'},ice:{n:'ЛЕДЯНАЯ СТРЕЛА',d:'шанс стана +20%'},bomb:{n:'ВЗРЫВ ВОКРУГ',d:'бомба у эльфа'},shield:{n:'ЩИТ',d:'+1 щит'},heal:{n:'ЗДОРОВЬЕ',d:'+1 макс, +2 жизни'}};
-const defHeroes=()=>({lir:{own:true,lv:1},orod:{own:false,lv:1},las:{own:false,lv:1}});
+const defHeroes=()=>({lir:{own:true,lv:1},orod:{own:false,lv:1},las:{own:false,lv:1},gand:{own:false,lv:1}});
 const defHelpers=()=>({sokol:0,celitel:0,mag:0,strazh:0});
 const P={best:0,wallet:0,kills:0,xp:0,ach:{},up:{},top:[],snd:true,vib:true,heroes:defHeroes(),helpers:defHelpers(),hero:'lir'};
 UKEYS.forEach(k=>P.up[k]=0);
@@ -427,7 +428,7 @@ function killEnemy(e){
     ach('boom');
   }
 }
-function gainXp(v){S.xp+=v;if(S.xp>=S.xpNeed){S.xp-=S.xpNeed;S.lvl++;S.xpNeed=5+2*S.lvl;S.levelPending=true;sfx.ach();}}
+function gainXp(v){v*=S.heroId==='gand'?1.5:1;S.xp+=v;if(S.xp>=S.xpNeed){S.xp-=S.xpNeed;S.lvl++;S.xpNeed=5+2*S.lvl;S.levelPending=true;sfx.ach();}}
 function collect(d){
   if(d.type==='chest'){S.choices=pickPerks();S.mode='levelup';sfx.levelUp();return;}
   if(d.type==='gem'){gainXp(d.v);return;}
@@ -515,6 +516,10 @@ function superFire(){
   }else if(S.heroId==='orod'){
     addArrow(0,-1,300,5+(lv-1),99);
     S.pops.push({x:EX,y:R-30,t:1,txt:'ГНЕВ'});sfx.boom();
+  }else if(S.heroId==='gand'){
+    for(const o of S.en){if(!o.dead&&!o.boss){o.hp-=2;o.hit=0.1;o.stunT=2;}}
+    for(const o of [...S.en])if(!o.dead&&o.hp<=0)killEnemy(o);
+    S.flash=0.3;S.pops.push({x:EX,y:R-30,t:1,txt:'СВЕТ'});sfx.freeze();
   }else{
     for(let k=-3;k<=3;k++){const a=k*0.15;addArrow(Math.sin(a),-Math.cos(a),200,1+P.up.power,1+P.up.pierce);}
     S.pops.push({x:EX,y:R-30,t:1,txt:'ЗАЛП'});sfx.shot();
@@ -1002,12 +1007,12 @@ function getBtns(){
   if(S.mode==='heroes'){
     const list=[];
     HERO_IDS.forEach((id,i)=>{
-      const y=34+i*56,h=P.heroes[id];
-      list.push({id:'hm'+i,x:6,y:y+34,w:70,h:16,label:heroBtnLabel(id)});
-      list.push({id:'hu'+i,x:82,y:y+34,w:72,h:16,
+      const y=28+i*50,h=P.heroes[id];
+      list.push({id:'hm'+i,x:6,y:y+30,w:70,h:14,label:heroBtnLabel(id)});
+      list.push({id:'hu'+i,x:82,y:y+30,w:72,h:14,
         label:!h.own?'ЦЕНА '+HEROES[id].cost:(h.lv>=5?'МАКС':'УР+ '+200*h.lv)});
     });
-    list.push({id:'hback',x:20,y:210,w:120,h:20,label:S.heroFrom==='shop'?'В МАГАЗИН':'НАЗАД'});
+    list.push({id:'hback',x:20,y:222,w:120,h:16,label:S.heroFrom==='shop'?'В МАГАЗИН':'НАЗАД'});
     return list;
   }
   if(S.mode==='helpers'){
@@ -1063,11 +1068,11 @@ function drawHeroes(){
   txt('ГЕРОИ',W/2,6,12,'center');
   txt('ОЧКИ '+P.wallet,W/2,24,8,'center');
   HERO_IDS.forEach((id,i)=>{
-    const y=34+i*56,d=HEROES[id],h=P.heroes[id];
-    drawRow(y,52);
-    txt(d.name+' УР.'+h.lv,10,y+4,8);
-    txt(d.pas,10,y+14,8);
-    txt(!h.own&&UNLOCK[id]?'УБИЙСТВ: '+Math.min(P.kills||0,UNLOCK[id])+'/'+UNLOCK[id]:d.sup,10,y+24,8);
+    const y=28+i*50,d=HEROES[id],h=P.heroes[id];
+    drawRow(y,46);
+    txt(d.name+' УР.'+h.lv,10,y+3,8);
+    txt(d.pas,10,y+12,8);
+    txt(!h.own&&UNLOCK[id]?'УБИЙСТВ: '+Math.min(P.kills||0,UNLOCK[id])+'/'+UNLOCK[id]:d.sup,10,y+21,8);
   });
   for(const b of getBtns())drawBtn(b);
 }
@@ -1218,7 +1223,7 @@ async function mpLocal(){
 }
 /* выбор героя: возвращает id или null; exclude — герой, который уже взял соперник */
 function pickHero(who,exclude){
-  const opts=HERO_IDS.filter(id=>P.heroes[id].own&&id!==exclude);
+  const opts=HERO_IDS.filter(id=>id!==exclude);
   if(opts.length===0){alert('Нет свободного героя. Купите ещё одного героя в магазине, чтобы игроки отличались.');return Promise.resolve(null);}
   return new Promise(res=>{S.pick={who,opts,cb:res};S.mode='mppick';});
 }
