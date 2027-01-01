@@ -310,7 +310,7 @@ function over(){
   S.newRecord=S.score>0&&S.score>P.best;
   P.xp+=S.score;
   if(S.score>P.best)P.best=S.score;
-  P.top.push({s:S.score,w:S.wave,n:(MP.on?MP.n[MP.cur]:(P.name||'Эльф'))});
+  P.top.push({s:S.score,w:S.wave,n:myName()});
   P.top.sort((a,b)=>b.s-a.s);
   P.top=P.top.slice(0,5);
   postScore(S.score,S.wave);
@@ -839,7 +839,7 @@ function getBtns(){
   if(S.mode==='over'){
     if(S.gameOverT<0.5)return [];
     return [
-      {id:'again',x:20,y:128,w:120,h:22,label:(MP.on?(MP.cur===0?'ДАЛЬШЕ':'ИТОГ'):'ЕЩЁ РАЗ')},
+      {id:'again',x:20,y:128,w:120,h:22,label:(MP.on?(MP.net?'ГОТОВО':(MP.cur===0?'ДАЛЬШЕ':'ИТОГ')):'ЕЩЁ РАЗ')},
       {id:'shop',x:20,y:156,w:120,h:22,label:'МАГАЗИН'},
       {id:'title',x:20,y:184,w:120,h:22,label:'В НАЧАЛО'}
     ];
@@ -868,6 +868,7 @@ function getBtns(){
     list.push({id:'title',x:20,y:212,w:120,h:20,label:'НАЗАД'});
     return list;
   }
+  if(S.mode==='mpwait')return [{id:'title',x:20,y:156,w:120,h:22,label:'В НАЧАЛО'}];
   if(S.mode==='mpres')return [{id:'mp',x:20,y:128,w:120,h:22,label:'ЕЩЁ РАЗ'},{id:'title',x:20,y:156,w:120,h:22,label:'В НАЧАЛО'}];
   if(S.mode==='top')return [{id:'title',x:20,y:206,w:120,h:22,label:'НАЗАД'}];
   if(S.mode==='pause')return [
@@ -960,6 +961,7 @@ function draw(){
   else if(S.mode==='helpers'){
     drawHelpers();
   }
+  else if(S.mode==='mpwait'){drawMpWait();}
   else if(S.mode==='mpres'){drawMpRes();}
   else if(S.mode==='top'){
     txt('РЕКОРДЫ',W/2,12,12,'center');
@@ -1018,7 +1020,7 @@ function draw(){
       for(const b of getBtns())drawBtn(b);
     }
     if(S.mode==='over'){
-      txt(MP.on?MP.n[MP.cur]:'КОНЕЦ ЛЕСА',W/2,10,12,'center');
+      txt(MP.on?myName():'КОНЕЦ ЛЕСА',W/2,10,12,'center');
       txt('СЧЁТ '+S.score,W/2,40,8,'center');
       if(S.newRecord)txt('НОВЫЙ РЕКОРД!',W/2,54,8,'center');
       else txt('РЕКОРД '+P.best,W/2,54,8,'center');
@@ -1033,6 +1035,61 @@ function draw(){
   if(S.flash>0){ctx.fillStyle='rgba(255,255,255,0.25)';ctx.fillRect(0,0,W,H);}
 }
 
+/* ---------- сетевой режим «два игрока» через посредник /elf-api ---------- */
+const API='/elf-api';
+async function api(path,body){
+  const r=await fetch(API+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||'Ошибка сети');
+  return j;
+}
+function myName(){
+  if(!MP.on)return P.name||'Эльф';
+  if(MP.net)return MP.role==='host'?MP.n[0]:MP.n[1];
+  return MP.n[MP.cur];
+}
+async function mpStart(){
+  const a=(prompt('Ваше имя',P.name||'Игрок 1')||'').trim().slice(0,10)||'Игрок 1';
+  const c=(prompt('Код комнаты.\nпусто — игра на одном телефоне\nnew — создать комнату\nили код друга')||'').trim().toUpperCase();
+  if(!c){
+    const b=(prompt('Имя игрока 2','Игрок 2')||'').trim().slice(0,10)||'Игрок 2';
+    MP={on:true,net:false,cur:0,s:[],w:[],n:[a,b]};
+    startGame();return;
+  }
+  try{
+    if(c==='NEW'){
+      const j=await api('/create',{name:a});
+      alert('Код комнаты: '+j.code+'\nПередайте его второму игроку.');
+      MP={on:true,net:true,cur:0,s:[],w:[],n:[a,''],token:j.token,role:'host',code:j.code,posted:false};
+    }else{
+      const j=await api('/join',{code:c,name:a});
+      MP={on:true,net:true,cur:0,s:[],w:[],n:['',a],token:j.token,role:'guest',code:c,posted:false};
+    }
+    startGame();
+  }catch(e){alert(e.message);}
+}
+function drawMpWait(){
+  const st=MP.st||{};
+  txt('ЖДЁМ',W/2,14,12,'center');
+  txt('КОД '+(MP.code||''),W/2,50,12,'center');
+  txt(st.joined?'СОПЕРНИК В ИГРЕ':'ЖДЁМ ВТОРОГО',W/2,86,8,'center');
+  txt(MP.posted?'ВАШ СЧЁТ ОТПРАВЛЕН':'',W/2,100,8,'center');
+  for(const b of getBtns())drawBtn(b);
+}
+setInterval(async()=>{
+  if(S.mode!=='mpwait'||!MP.token)return;
+  try{
+    const st=await api('/state?token='+encodeURIComponent(MP.token));
+    MP.st=st;
+    if(st.names)MP.n=[st.names.host||'Игрок 1',st.names.guest||'Соперник'];
+    if(st.done){
+      MP.s=[st.scores.host,st.scores.guest];
+      MP.w=[st.waves.host,st.waves.guest];
+      S.mode='mpres';
+    }
+  }catch(e){}
+},1500);
+
 /* ---------- ввод ---------- */
 function toC(e){
   /* картинка вписана в элемент с полями (object-fit: contain), пересчитываем с учётом полей */
@@ -1043,11 +1100,7 @@ function toC(e){
 }
 function act(id){
   if(id==='play'){MP.on=false;if(!P.name){P.name=(prompt('Твоё имя','Эльф')||'').trim().slice(0,10)||'Эльф';save();}startGame();return;}
-  if(id==='mp'){
-    const a=(prompt('Имя игрока 1',P.name||'Игрок 1')||'').trim().slice(0,10)||'Игрок 1';
-    const b=(prompt('Имя игрока 2','Игрок 2')||'').trim().slice(0,10)||'Игрок 2';
-    MP={on:true,cur:0,s:[],w:[],n:[a,b]};startGame();return;
-  }
+  if(id==='mp'){mpStart();return;}
   if(id==='heroes'){S.heroFrom=S.mode;S.mode='heroes';return;}
   if(id==='hback'){S.mode=S.heroFrom==='shop'?'shop':'title';return;}
   if(id==='helpers'){S.mode='helpers';return;}
@@ -1057,6 +1110,10 @@ function act(id){
   if(id==='snd'){P.snd=!P.snd;save();tone(170,0.05,'square',0.06);return;}
   if(id==='vib'){P.vib=!P.vib;save();vib(20);return;}
   if(id==='again'){
+    if(MP.on&&MP.net){
+      if(!MP.posted){MP.posted=true;api('/result',{token:MP.token,s:S.score,w:S.wave}).catch(()=>{});}
+      S.mode='mpwait';return;
+    }
     if(MP.on){
       MP.s.push(S.score);MP.w.push(S.wave);
       if(MP.cur===0){MP.cur=1;startGame();}else{S.mode='mpres';}
@@ -1126,7 +1183,7 @@ let last=performance.now();
 function frame(now){
   const dt=Math.min(0.05,(now-last)/1000);
   last=now;
-  if(['pause','top','shop','heroes','helpers','mpres'].includes(S.mode))S.t+=dt;
+  if(['pause','top','shop','heroes','helpers','mpres','mpwait'].includes(S.mode))S.t+=dt;
   else update(dt);
   draw();
   requestAnimationFrame(frame);
