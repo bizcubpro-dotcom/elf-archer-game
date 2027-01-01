@@ -310,7 +310,7 @@ function over(){
   S.newRecord=S.score>0&&S.score>P.best;
   P.xp+=S.score;
   if(S.score>P.best)P.best=S.score;
-  P.top.push({s:S.score,w:S.wave});
+  P.top.push({s:S.score,w:S.wave,n:(MP.on?MP.n[MP.cur]:(P.name||'Эльф'))});
   P.top.sort((a,b)=>b.s-a.s);
   P.top=P.top.slice(0,5);
   postScore(S.score,S.wave);
@@ -935,9 +935,9 @@ function drawHelpers(){
 function drawMpRes(){
   const a=MP.s[0]||0,b=MP.s[1]||0;
   txt('ДВА ИГРОКА',W/2,10,12,'center');
-  txt('ИГРОК 1: '+a,W/2,50,8,'center');
-  txt('ИГРОК 2: '+b,W/2,66,8,'center');
-  txt(a===b?'НИЧЬЯ':(a>b?'ПОБЕДИЛ ИГРОК 1':'ПОБЕДИЛ ИГРОК 2'),W/2,92,8,'center');
+  txt(MP.n[0]+': '+a,W/2,50,8,'center');
+  txt(MP.n[1]+': '+b,W/2,66,8,'center');
+  txt(a===b?'НИЧЬЯ':'ПОБЕДИЛ: '+(a>b?MP.n[0]:MP.n[1]),W/2,92,8,'center');
   for(const bt of getBtns())drawBtn(bt);
 }
 function drawToast(){
@@ -966,7 +966,7 @@ function draw(){
     const list=SHARED||P.top;
     txt(SHARED?'ОБЩАЯ':'ЛОКАЛЬНАЯ',W/2,26,8,'center');
     if(list.length===0)txt('ПУСТО',W/2,60,8,'center');
-    list.forEach((r,i)=>txt((i+1)+'. '+r.s+'  ВОЛНА '+r.w,12,44+i*22,8,'left'));
+    list.forEach((r,i)=>{const y=44+i*22;txt((i+1)+'. '+String(r.n||'ЭЛЬФ').slice(0,10),10,y,8,'left');txt(r.s+' В'+r.w,150,y+10,8,'right');});
     for(const b of getBtns())drawBtn(b);
   }
   else{
@@ -1018,7 +1018,7 @@ function draw(){
       for(const b of getBtns())drawBtn(b);
     }
     if(S.mode==='over'){
-      txt(MP.on?'ИГРОК '+(MP.cur+1):'КОНЕЦ ЛЕСА',W/2,10,12,'center');
+      txt(MP.on?MP.n[MP.cur]:'КОНЕЦ ЛЕСА',W/2,10,12,'center');
       txt('СЧЁТ '+S.score,W/2,40,8,'center');
       if(S.newRecord)txt('НОВЫЙ РЕКОРД!',W/2,54,8,'center');
       else txt('РЕКОРД '+P.best,W/2,54,8,'center');
@@ -1042,8 +1042,12 @@ function toC(e){
   return {x:(e.clientX-r.left-ox)/k,y:(e.clientY-r.top-oy)/k};
 }
 function act(id){
-  if(id==='play'){MP.on=false;startGame();return;}
-  if(id==='mp'){MP={on:true,cur:0,s:[],w:[]};startGame();return;}
+  if(id==='play'){MP.on=false;if(!P.name){P.name=(prompt('Твоё имя','Эльф')||'').trim().slice(0,10)||'Эльф';save();}startGame();return;}
+  if(id==='mp'){
+    const a=(prompt('Имя игрока 1',P.name||'Игрок 1')||'').trim().slice(0,10)||'Игрок 1';
+    const b=(prompt('Имя игрока 2','Игрок 2')||'').trim().slice(0,10)||'Игрок 2';
+    MP={on:true,cur:0,s:[],w:[],n:[a,b]};startGame();return;
+  }
   if(id==='heroes'){S.heroFrom=S.mode;S.mode='heroes';return;}
   if(id==='hback'){S.mode=S.heroFrom==='shop'?'shop':'title';return;}
   if(id==='helpers'){S.mode='helpers';return;}
