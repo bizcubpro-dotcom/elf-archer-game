@@ -38,6 +38,7 @@ const SPR={
  spider:["#..###..#","#.#####.#","..#####..","#.#.#.#.#","###...###"],
  wraith:["..#####..",".#######.","#.#.#.#.#","#########","#########","#.#.#.#.#","##.#.#.##","..#...#.."],
  stonetroll:["...#####...","..#######..",".#########.","##.#####.##","###########","#.#######.#","..#######..","..##...##..","..##...##.."],
+ chest:["#####","#.#.#","#####","#...#","#####"],
  crow:["##...##",".#####.","#######","#.###.#"],
  elfOrod:["..#####..","..#####..","..##.##..","..#####..","...###...","..#####..",".#######.","..#####..","..#...#..","..#...#..",".##...##."],
  elfLas:["...#.#...","..#####..","..##.##..","...###...","..#####..","..#.#.#..",".#######.","...###...","..#...#..","..#...#..",".##...##."],
@@ -99,11 +100,11 @@ const UKEYS=UPG.map(u=>u.k);
 const ACH={first:'ПЕРВАЯ КРОВЬ',streak:'МЕТКИЙ ГЛАЗ',b_troll:'ПОБЕДА НАД ТРОЛЛЕМ',b_rider:'ОТРАЖЕНИЕ ВСАДНИКА',b_balrog:'ГИБЕЛЬ ДЕМОНА',b_nazgul:'ЛЕЗВИЕ НАЗГУЛА',b_ent:'ЛЕС ВОССТАЛ',wave5:'ПЯТЬ ВОЛН',wave10:'ДЕСЯТЬ ВОЛН',wave15:'ПЯТНАДЦАТЬ ВОЛН',noloss:'БЕЗ ПОТЕРЬ',buy:'ПОКУПАТЕЛЬ',boom:'ВЗРЫВНОЙ ВЫСТРЕЛ',top1:'ЛУЧШИЙ В ТАБЛИЦЕ'};
 const ACH_N=Object.keys(ACH).length;
 const RANKS=['УЧЕНИК','СЛЕДОПЫТ','СТРАЖ','ЛУЧНИК','МАСТЕР ЛУКА','ЛОРД ЛОРИЭНА'];
-const BASE={goblin:12,spider:30,wraith:35,stonetroll:40,crow:25,banner:30,nazgul:200,ent:220,orc:10,tough:25,wolf:15,shaman:20,archer:25,troll:150,rider:200,balrog:200};
+const BASE={overlord:500,goblin:12,spider:30,wraith:35,stonetroll:40,crow:25,banner:30,nazgul:200,ent:220,orc:10,tough:25,wolf:15,shaman:20,archer:25,troll:150,rider:200,balrog:200};
 const FLAV=["Тьма идёт с гор","Орки спускаются","Тени густеют","Они идут толпой","Волки пришли с севера","Из Мглистых гор"];
 const BOSSES=['troll','rider','balrog','nazgul','ent'];
 const FLY=['archer','rider','nazgul','crow'];
-const BOSS_NAME={troll:'ТРОЛЛЬ',rider:'ТЁМНЫЙ ВСАДНИК',balrog:'ДЕМОН ГЛУБИН',nazgul:'НАЗГУЛ',ent:'ЭНТ'};
+const BOSS_NAME={troll:'ТРОЛЛЬ',rider:'ТЁМНЫЙ ВСАДНИК',balrog:'ДЕМОН ГЛУБИН',nazgul:'НАЗГУЛ',ent:'ЭНТ',overlord:'ТЁМНЫЙ ВЛАСТЕЛИН'};
 /* бустеры: временные усиления, выпадают из врагов */
 const BKEYS=['rage','slow','quick'];
 const BOOSTS={
@@ -132,12 +133,13 @@ const BESTIARY=[
  {n:'ПОРЧЕНЫЙ ЭНТ',s:'ent',l:['Энты в книгах —','пастыри деревьев.','Порченый энт —','выдумка этой игры.']}
 ];
 /* эволюции: появляются в выборе, когда прокачаны нужные перки */
+const UNLOCK={orod:300,las:800};
 const EVO_REQ={lorien:{multi:3,dmg:2},flame:{fire:2,auto:1},frost:{ice:2,multi:2},valar:{rate:3,dmg:3}};
 /* перки внутри забега: выбираются при повышении уровня (как в Vampire Survivors) */
-const PERKS={lorien:{n:'ЛУК ЛОРИЭНА',d:'+2 стрелы, +2 урон'},flame:{n:'ПЛАМЕННЫЙ ДОЖДЬ',d:'все стрелы жгут'},frost:{n:'ЛЕДЯНОЙ ДОЖДЬ',d:'стан почти всегда'},valar:{n:'ГНЕВ ВАЛАР',d:'перезарядка вдвое быстрее'},multi:{n:'ЛИШНЯЯ СТРЕЛА',d:'+2 стрелы за выстрел'},dmg:{n:'ОСТРЫЙ НАКОНЕЧНИК',d:'урон +1'},rate:{n:'БЫСТРЫЕ РУКИ',d:'перезарядка -12%'},auto:{n:'АВТОСТРЕЛЬБА',d:'стреляет сам'},pierce:{n:'ПРОБИВ',d:'стрела пробивает +1'},fire:{n:'ОГНЕННАЯ СТРЕЛА',d:'горит сильнее'},ice:{n:'ЛЕДЯНАЯ СТРЕЛА',d:'шанс стана +20%'},bomb:{n:'ВЗРЫВ ВОКРУГ',d:'бомба у эльфа'},shield:{n:'ЩИТ',d:'+1 щит'},heal:{n:'ЗДОРОВЬЕ',d:'+1 макс, +2 жизни'}};
+const PERKS={magnet:{n:'МАГНИТ ЭЛЬФА',d:'призы летят к эльфу'},lorien:{n:'ЛУК ЛОРИЭНА',d:'+2 стрелы, +2 урон'},flame:{n:'ПЛАМЕННЫЙ ДОЖДЬ',d:'все стрелы жгут'},frost:{n:'ЛЕДЯНОЙ ДОЖДЬ',d:'стан почти всегда'},valar:{n:'ГНЕВ ВАЛАР',d:'перезарядка вдвое быстрее'},multi:{n:'ЛИШНЯЯ СТРЕЛА',d:'+2 стрелы за выстрел'},dmg:{n:'ОСТРЫЙ НАКОНЕЧНИК',d:'урон +1'},rate:{n:'БЫСТРЫЕ РУКИ',d:'перезарядка -12%'},auto:{n:'АВТОСТРЕЛЬБА',d:'стреляет сам'},pierce:{n:'ПРОБИВ',d:'стрела пробивает +1'},fire:{n:'ОГНЕННАЯ СТРЕЛА',d:'горит сильнее'},ice:{n:'ЛЕДЯНАЯ СТРЕЛА',d:'шанс стана +20%'},bomb:{n:'ВЗРЫВ ВОКРУГ',d:'бомба у эльфа'},shield:{n:'ЩИТ',d:'+1 щит'},heal:{n:'ЗДОРОВЬЕ',d:'+1 макс, +2 жизни'}};
 const defHeroes=()=>({lir:{own:true,lv:1},orod:{own:false,lv:1},las:{own:false,lv:1}});
 const defHelpers=()=>({sokol:0,celitel:0,mag:0,strazh:0});
-const P={best:0,wallet:0,xp:0,ach:{},up:{},top:[],snd:true,vib:true,heroes:defHeroes(),helpers:defHelpers(),hero:'lir'};
+const P={best:0,wallet:0,kills:0,xp:0,ach:{},up:{},top:[],snd:true,vib:true,heroes:defHeroes(),helpers:defHelpers(),hero:'lir'};
 UKEYS.forEach(k=>P.up[k]=0);
 try{
   const d=JSON.parse(localStorage.getItem('elfProfile')||'null');
@@ -269,7 +271,7 @@ function newGame(mode){
      pulling:false,p0:null,cur:null,pid:null,shake:0,flash:0,cool:0,t:0,
      demo:[],demoT:0,gameOverT:0,combo:0,comboT:0,lossWave:false,toast:null,
      from:'title',lvlBefore:levelOf(P.xp),levelUp:0,newRecord:false,kills:{},booms:0,
-     fws:[],evo:{},perk:{multi:0,dmg:0,rate:0,auto:0,pierce:0,fire:0,ice:0,bomb:0},lvl:1,xp:0,xpNeed:5,levelPending:false,choices:[],autoT:1,heroId:P.hero,chargeMult:1+0.1*(P.heroes[P.hero].lv-1),super:0,freezeT:0,
+     fws:[],rerolls:2,winPending:false,evo:{},perk:{magnet:0,multi:0,dmg:0,rate:0,auto:0,pierce:0,fire:0,ice:0,bomb:0},lvl:1,xp:0,xpNeed:5,levelPending:false,choices:[],autoT:1,heroId:P.hero,chargeMult:1+0.1*(P.heroes[P.hero].lv-1),super:0,freezeT:0,
      boost:{rage:0,slow:0,quick:0},armor:0,shopTab:0,
      ht:{sokol:3.5,celitel:40,strazh:6,regen:30,fw:12,bomb:20}};
 }
@@ -307,6 +309,7 @@ function startWave(n){
   S.wave=n;S.lossWave=false;S.combo=0;S.comboT=0;
   S.queue=[];
   if(n%5===0)S.queue.push(BOSSES[(n/5-1)%BOSSES.length]);
+  if(n===20)S.queue.push('overlord');
   for(let i=0;i<5+2*n;i++)S.queue.push(pickType(n));
   S.spawnT=1.0;S.mode='banner';S.banner=2.2;
   S.armor=P.up.armor;
@@ -339,6 +342,7 @@ function spawnEnemy(type,x,y){
   else if(type==='rider'){e.boss=true;e.hp=e.max=10+n;e.y=38;e.sp=0;e.x=EX;sfx.warn();sfx.roar();vib([120,60,120]);}
   else if(type==='balrog'){e.boss=true;e.hp=e.max=9+n;e.sp=11;e.x=EX;sfx.warn();sfx.roar();vib([120,60,120]);}
   else if(type==='nazgul'){e.boss=true;e.hp=e.max=12+n;e.y=40;e.sp=0;e.x=EX;sfx.warn();sfx.roar();vib([120,60,120]);}
+  else if(type==='overlord'){e.boss=true;e.hp=e.max=60;e.sp=5;e.x=EX;sfx.roar();vib([120,60,120]);}
   else if(type==='ent'){e.boss=true;e.hp=e.max=20+n;e.sp=6;e.x=EX;e.summT=4;sfx.warn();sfx.roar();vib([120,60,120]);}
   if(type==='orc'||type==='tough'||type==='shaman')sfx.grunt();
   S.en.push(e);
@@ -380,6 +384,10 @@ function killEnemy(e){
   if(e.dead)return;
   e.dead=true;
   S.kills[e.type]=(S.kills[e.type]||0)+1;
+  P.kills=(P.kills||0)+1;
+  if(P.kills===UNLOCK.orod&&!P.heroes.orod.own){P.heroes.orod.own=true;S.toast={a:'ГЕРОЙ',b:'ОРОДРЕТ ОТКРЫТ',t:2.4};save();}
+  if(P.kills===UNLOCK.las&&!P.heroes.las.own){P.heroes.las.own=true;S.toast={a:'ГЕРОЙ',b:'ЛАСГАЛЭН ОТКРЫТ',t:2.4};save();}
+  if(Math.random()<(e.boss?1:0.03))S.drops.push({type:'chest',x:e.x,y:e.y,dead:false});
   S.super=Math.min(100,S.super+(e.boss?30:8)*S.chargeMult);
   if(S.comboT>0)S.combo++;else S.combo=1;
   S.comboT=1.8;
@@ -394,6 +402,8 @@ function killEnemy(e){
   S.drops.push({type:'gem',v:1+Math.floor(S.wave/4),x:e.x,y:e.y,dead:false});
   if(e.boss){
     S.shake=0.5;
+    S.hitstop=0.08;
+    if(e.type==='overlord'){S.won=true;S.winPending=true;}
     ach('b_'+e.type);
     for(let i=0;i<3;i++)S.drops.push({type:'coin',x:e.x+(i-1)*8,y:e.y,dead:false});
   }else{
@@ -419,6 +429,7 @@ function killEnemy(e){
 }
 function gainXp(v){S.xp+=v;if(S.xp>=S.xpNeed){S.xp-=S.xpNeed;S.lvl++;S.xpNeed=5+2*S.lvl;S.levelPending=true;sfx.ach();}}
 function collect(d){
+  if(d.type==='chest'){S.choices=pickPerks();S.mode='levelup';sfx.levelUp();return;}
   if(d.type==='gem'){gainXp(d.v);return;}
   sfx.pick();vib(12);
   if(d.type==='coin'){addScore(50);S.pops.push({x:d.x,y:d.y,t:0.9,txt:'+50'});}
@@ -628,7 +639,7 @@ function updateEnemies(dt0){
     else if(e.type==='wolf'){
       e.y+=e.sp*dt;e.x+=Math.sin(S.t*6+e.ph)*30*dt;
     }
-    else if(e.type==='troll'){
+    else if(e.type==='troll'||e.type==='overlord'){
       e.y+=e.sp*dt;e.x=EX+Math.sin(S.t*1.2+e.ph)*6;
       e.warT-=dt;
       if(e.warT<=0){e.warT=5;spawnEnemy('orc',e.x-12,e.y+10);spawnEnemy('orc',e.x+12,e.y+10);sfx.chant();}
@@ -749,6 +760,7 @@ function updateArrows(dt){
         if(S.evo.flame)e.burnT=Math.max(e.burnT||0,3);
         if(S.evo.frost&&Math.random()<0.7)e.stunT=Math.max(e.stunT||0,0.8);
         sfx.hit();vib(8);
+        S.pops.push({x:e.x,y:e.y-7,t:0.5,txt:String(Math.round(a.dmg))});
         if(e.hp<=0)killEnemy(e);
         if(a.left<=0){a.dead=true;break;}
       }
@@ -764,7 +776,7 @@ function updateArrows(dt){
   S.drops=S.drops.filter(d=>!d.dead);
 }
 function updateDrops(dt){
-  const mg=P.up.magnet;
+  const mg=P.up.magnet+S.perk.magnet;
   for(const d of S.drops){
     if(d.dead)continue;
     d.y+=22*dt;d.x+=Math.sin(S.t*4+d.x)*3*dt;
@@ -788,6 +800,7 @@ function ambUpdate(dt){
 }
 function update(dt){
   S.t+=dt;
+  if(S.winPending){S.winPending=false;over();}
   if(S.shake>0)S.shake-=dt;
   if(S.flash>0)S.flash-=dt;
   if(S.cool>0)S.cool-=dt;
@@ -872,7 +885,7 @@ function drawEnemy(e){
   const dx=e.hit>0?1:0;
   if(e.type==='wolf')spr(SPR.wolf,e.x-5+dx,e.y-3);
   else if(e.type==='shaman')spr(SPR.shaman,e.x-4+dx,e.y-5);
-  else if(e.type==='troll')spr(SPR.troll,e.x-7+dx,e.y-6);
+  else if(e.type==='troll'||e.type==='overlord')spr(SPR.troll,e.x-7+dx,e.y-6);
   else if(e.type==='rider')spr(SPR.rider,e.x-5+dx,e.y-5);
   else if(e.type==='balrog')spr(SPR.balrog,e.x-6+dx,e.y-5);
   else if(e.type==='archer'){
@@ -926,7 +939,7 @@ function drawWorld(){
   for(const o of S.demo)spr(SPR.orc,o.x-5,o.y-5);
   for(const e of S.en)drawEnemy(e);
   for(const d of S.drops){
-    const s=d.type==='coin'?SPR.coin:(d.type==='tri'?SPR.tri:(d.type==='boost'?BOOSTS[d.kind].icon:SPR.heart));
+    const s=d.type==='coin'?SPR.coin:(d.type==='tri'?SPR.tri:(d.type==='boost'?BOOSTS[d.kind].icon:(d.type==='chest'?SPR.chest:SPR.heart)));
     if(d.type==='gem')ctx.fillRect(Math.round(d.x)-1,Math.round(d.y)-1,2,2);else spr(s,d.x-2,d.y-2);
   }
   ctx.fillStyle='#fff';
@@ -1002,7 +1015,7 @@ function getBtns(){
     list.push({id:'title',x:20,y:212,w:120,h:20,label:'НАЗАД'});
     return list;
   }
-  if(S.mode==='levelup')return S.choices.map((k,i)=>({id:'lu'+i,x:10,y:62+i*52,w:140,h:44,label:''}));
+  if(S.mode==='levelup')return S.choices.map((k,i)=>({id:'lu'+i,x:10,y:62+i*52,w:140,h:44,label:''})).concat([{id:'rr',x:20,y:212,w:120,h:18,label:'ПЕРЕБРОСИТЬ ('+S.rerolls+')'}]);
   if(S.mode==='mppick')return [...S.pick.opts.map((id,i)=>({id:'pk'+i,x:20,y:60+i*26,w:120,h:22,label:HEROES[id].name})),{id:'pkback',x:20,y:60+S.pick.opts.length*26+8,w:120,h:22,label:'ОТМЕНА'}];
   if(S.mode==='mpmenu')return [{id:'mpl',x:20,y:60,w:120,h:22,label:'ОДИН ТЕЛЕФОН'},{id:'mpc',x:20,y:90,w:120,h:22,label:'СОЗДАТЬ'},{id:'mpj',x:20,y:120,w:120,h:22,label:'ВОЙТИ'},{id:'title',x:20,y:156,w:120,h:22,label:'НАЗАД'}];
   if(S.mode==='mpwait')return [{id:'title',x:20,y:156,w:120,h:22,label:'В НАЧАЛО'}];
@@ -1054,7 +1067,7 @@ function drawHeroes(){
     drawRow(y,52);
     txt(d.name+' УР.'+h.lv,10,y+4,8);
     txt(d.pas,10,y+14,8);
-    txt(d.sup,10,y+24,8);
+    txt(!h.own&&UNLOCK[id]?'УБИЙСТВ: '+Math.min(P.kills||0,UNLOCK[id])+'/'+UNLOCK[id]:d.sup,10,y+24,8);
   });
   for(const b of getBtns())drawBtn(b);
 }
@@ -1163,13 +1176,14 @@ function draw(){
       for(const b of getBtns())drawBtn(b);
     }
     if(S.mode==='over'){
-      txt(MP.on?myName():'КОНЕЦ ЛЕСА',W/2,10,12,'center');
+      txt(S.won?'ПОБЕДА!':(MP.on?myName():'КОНЕЦ ЛЕСА'),W/2,10,12,'center');
       txt('СЧЁТ '+S.score,W/2,40,8,'center');
       if(S.newRecord)txt('НОВЫЙ РЕКОРД!',W/2,54,8,'center');
       else txt('РЕКОРД '+P.best,W/2,54,8,'center');
       if(S.levelUp)txt('НОВЫЙ УРОВЕНЬ '+S.levelUp,W/2,68,8,'center');
       else txt('УР.'+levelOf(P.xp)+' '+rankOf(levelOf(P.xp)),W/2,68,8,'center');
       txt('ВОЛНА '+S.wave+'  ОЧКИ '+P.wallet,W/2,82,8,'center');
+      txt('УБИТО '+Object.values(S.kills).reduce((a,b)=>a+b,0)+'  УР '+S.lvl,W/2,96,8,'center');
       for(const b of getBtns())drawBtn(b);
       if(S.gameOverT>0.5&&Math.floor(S.t*2)%2===0)txt('ОЧКИ ИДУТ В МАГАЗИН',W/2,216,8,'center');
     }
@@ -1275,6 +1289,7 @@ function act(id){
   if(id==='play'){MP.on=false;if(!P.name){P.name=(prompt('Твоё имя','Эльф')||'').trim().slice(0,10)||'Эльф';save();}startGame();return;}
   if(id==='mp'){S.mode='mpmenu';return;}
   if(id==='mpl'){mpLocal();return;}
+  if(id==='rr'){if(S.rerolls>0){S.rerolls--;S.choices=pickPerks();}return;}
   if(/^lu\d$/.test(id)){applyPerk(S.choices[+id.slice(2)]);S.mode='play';return;}
   if(/^pk\d+$/.test(id)){const c=S.pick;S.pick=null;S.mode='mpmenu';c.cb(c.opts[+id.slice(2)]);return;}
   if(id==='pkback'){const c=S.pick;S.pick=null;S.mode='mpmenu';c.cb(null);return;}
@@ -1366,6 +1381,7 @@ function frame(now){
   const dt=Math.min(0.05,(now-last)/1000);
   last=now;
   if(['pause','top','shop','heroes','helpers','mpres','mpwait','mpmenu','mppick','levelup','bestiary'].includes(S.mode))S.t+=dt;
+  else if(S.hitstop>0)S.hitstop-=dt;
   else update(dt);
   draw();
   requestAnimationFrame(frame);
