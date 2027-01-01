@@ -868,6 +868,7 @@ function getBtns(){
     list.push({id:'title',x:20,y:212,w:120,h:20,label:'НАЗАД'});
     return list;
   }
+  if(S.mode==='mpmenu')return [{id:'mpl',x:20,y:60,w:120,h:22,label:'ОДИН ТЕЛЕФОН'},{id:'mpc',x:20,y:90,w:120,h:22,label:'СОЗДАТЬ'},{id:'mpj',x:20,y:120,w:120,h:22,label:'ВОЙТИ'},{id:'title',x:20,y:156,w:120,h:22,label:'НАЗАД'}];
   if(S.mode==='mpwait')return [{id:'title',x:20,y:156,w:120,h:22,label:'В НАЧАЛО'}];
   if(S.mode==='mpres')return [{id:'mp',x:20,y:128,w:120,h:22,label:'ЕЩЁ РАЗ'},{id:'title',x:20,y:156,w:120,h:22,label:'В НАЧАЛО'}];
   if(S.mode==='top')return [{id:'title',x:20,y:206,w:120,h:22,label:'НАЗАД'}];
@@ -961,6 +962,7 @@ function draw(){
   else if(S.mode==='helpers'){
     drawHelpers();
   }
+  else if(S.mode==='mpmenu'){drawMpMenu();}
   else if(S.mode==='mpwait'){drawMpWait();}
   else if(S.mode==='mpres'){drawMpRes();}
   else if(S.mode==='top'){
@@ -1048,25 +1050,36 @@ function myName(){
   if(MP.net)return MP.role==='host'?MP.n[0]:MP.n[1];
   return MP.n[MP.cur];
 }
-async function mpStart(){
-  const a=(prompt('Ваше имя',P.name||'Игрок 1')||'').trim().slice(0,10)||'Игрок 1';
-  const c=(prompt('Код комнаты.\nпусто — игра на одном телефоне\nnew — создать комнату\nили код друга')||'').trim().toUpperCase();
-  if(!c){
-    const b=(prompt('Имя игрока 2','Игрок 2')||'').trim().slice(0,10)||'Игрок 2';
-    MP={on:true,net:false,cur:0,s:[],w:[],n:[a,b]};
-    startGame();return;
-  }
+function askName(){return (prompt('Ваше имя',P.name||'Игрок 1')||'').trim().slice(0,10)||'Игрок 1';}
+function mpLocal(){
+  const a=askName();
+  const b=(prompt('Имя игрока 2','Игрок 2')||'').trim().slice(0,10)||'Игрок 2';
+  MP={on:true,net:false,cur:0,s:[],w:[],n:[a,b]};
+  startGame();
+}
+async function mpCreate(){
+  const a=askName();
   try{
-    if(c==='NEW'){
-      const j=await api('/create',{name:a});
-      alert('Код комнаты: '+j.code+'\nПередайте его второму игроку.');
-      MP={on:true,net:true,cur:0,s:[],w:[],n:[a,''],token:j.token,role:'host',code:j.code,posted:false};
-    }else{
-      const j=await api('/join',{code:c,name:a});
-      MP={on:true,net:true,cur:0,s:[],w:[],n:['',a],token:j.token,role:'guest',code:c,posted:false};
-    }
+    const j=await api('/create',{name:a});
+    MP={on:true,net:true,cur:0,s:[],w:[],n:[a,''],token:j.token,role:'host',code:j.code,posted:false};
+    alert('Код комнаты: '+j.code+'\nПередайте его второму игроку.');
     startGame();
   }catch(e){alert(e.message);}
+}
+async function mpJoin(){
+  const c=(prompt('Код комнаты от первого игрока')||'').trim().toUpperCase();
+  if(!c)return;
+  const a=askName();
+  try{
+    const j=await api('/join',{code:c,name:a});
+    MP={on:true,net:true,cur:0,s:[],w:[],n:['',a],token:j.token,role:'guest',code:c,posted:false};
+    startGame();
+  }catch(e){alert(e.message);}
+}
+function drawMpMenu(){
+  txt('ДВА ИГРОКА',W/2,14,12,'center');
+  txt('ВЫБЕРИТЕ РЕЖИМ',W/2,40,8,'center');
+  for(const b of getBtns())drawBtn(b);
 }
 function drawMpWait(){
   const st=MP.st||{};
@@ -1100,7 +1113,10 @@ function toC(e){
 }
 function act(id){
   if(id==='play'){MP.on=false;if(!P.name){P.name=(prompt('Твоё имя','Эльф')||'').trim().slice(0,10)||'Эльф';save();}startGame();return;}
-  if(id==='mp'){mpStart();return;}
+  if(id==='mp'){S.mode='mpmenu';return;}
+  if(id==='mpl'){mpLocal();return;}
+  if(id==='mpc'){mpCreate();return;}
+  if(id==='mpj'){mpJoin();return;}
   if(id==='heroes'){S.heroFrom=S.mode;S.mode='heroes';return;}
   if(id==='hback'){S.mode=S.heroFrom==='shop'?'shop':'title';return;}
   if(id==='helpers'){S.mode='helpers';return;}
@@ -1183,7 +1199,7 @@ let last=performance.now();
 function frame(now){
   const dt=Math.min(0.05,(now-last)/1000);
   last=now;
-  if(['pause','top','shop','heroes','helpers','mpres','mpwait'].includes(S.mode))S.t+=dt;
+  if(['pause','top','shop','heroes','helpers','mpres','mpwait','mpmenu'].includes(S.mode))S.t+=dt;
   else update(dt);
   draw();
   requestAnimationFrame(frame);
