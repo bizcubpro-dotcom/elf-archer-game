@@ -1385,7 +1385,7 @@ async function syncHost(){
 setInterval(()=>{
   if(!MP.coop||MP.role!=='guest'||!S.pulling||!S.cur||!S.p0)return;
   const pv=pullVec();postInput({type:'pull',vx:pv.vx,vy:pv.vy});
-},120);
+},50);
 function drawLobby(){
   txt('ОБЩЕЕ ПОЛЕ',W/2,10,12,'center');
   if(MP.role==='host'){
@@ -1409,7 +1409,7 @@ setInterval(async()=>{
       if(v.snap){MP.snap=v.snap;if(MP.players&&MP.players.length!==NP)setAnchors(MP.players.length);applySnap(v.snap);}
     }
   }catch(e){}
-},100);
+},30);
 
 /* ---------- ввод ---------- */
 function toC(e){
@@ -1523,8 +1523,7 @@ function frame(now){
   else if(MP.coop&&MP.role==='guest'){S.cool=Math.max(0,S.cool-dt);}
   else if(S.hitstop>0)S.hitstop-=dt;
   else update(dt);
-  if(MP.coop&&MP.role==='guest'&&MP.snap)applySnap(MP.snap);
-  if(MP.coop&&MP.role==='host'&&S.mode!=='title'&&now-(MP.lastSync||0)>90){MP.lastSync=now;syncHost();}
+  if(MP.coop&&MP.role==='host'&&S.mode!=='title'&&now-(MP.lastSync||0)>33){MP.lastSync=now;syncHost();}
   draw();
   requestAnimationFrame(frame);
 }
